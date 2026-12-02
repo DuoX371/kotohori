@@ -49,3 +49,19 @@ class VideoFill extends Notifier<bool> {
 }
 
 final videoFillProvider = NotifierProvider<VideoFill, bool>(VideoFill.new);
+
+class ShowRemaining extends Notifier<bool> {
+  static const _key = 'player.showRemaining';
+
+  @override
+  bool build() => ref.watch(prefsProvider).getBool(_key) ?? false;
+
+  Future<void> set(bool value) async {
+    await ref.read(prefsProvider).setBool(_key, value);
+    state = value;
+  }
+}
+
+final showRemainingProvider = NotifierProvider<ShowRemaining, bool>(
+  ShowRemaining.new,
+);

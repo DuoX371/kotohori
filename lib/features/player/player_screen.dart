@@ -1083,6 +1083,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         stream: c.player.stream.position,
         builder: (_, _) {
           final pos = c.player.state.position, dur = c.player.state.duration;
+          final remaining = ref.watch(showRemainingProvider);
           // How far ahead is loaded (a stream's download), as YouTube shows it.
           final loaded = c.player.state.buffer.inMilliseconds;
           final max = dur.inMilliseconds.toDouble();
@@ -1120,7 +1121,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ),
               ),
-              Text(formatDuration(dur), style: time),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  ref.read(showRemainingProvider.notifier).set(!remaining);
+                  _poke();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Stack(
+                    alignment: Alignment.centerRight,
+                    children: [
+                      Opacity(
+                        opacity: 0,
+                        child: Text('-${formatDuration(dur)}', style: time),
+                      ),
+                      Text(
+                        formatDuration(remaining ? pos - dur : dur),
+                        style: time,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         },

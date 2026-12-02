@@ -101,7 +101,7 @@ class _CueListState extends State<CueList> {
 String _fmt(Duration d) {
   final neg = d.isNegative ? '-' : '';
   d = d.abs();
-  final m = d.inMinutes.toString().padLeft(2, '0');
+  final m = (d.inMinutes % 60).toString().padLeft(2, '0');
   final s = (d.inSeconds % 60).toString().padLeft(2, '0');
   return d.inHours > 0 ? '$neg${d.inHours}:$m:$s' : '$neg$m:$s';
 }

@@ -9,6 +9,15 @@ new version and date, and start a fresh **Unreleased** above it.
 
 ## [Unreleased]
 
+### Added
+
+- Tap video length to change to show time remaining
+
+### Fixed
+
+- Kotohori Classic template not showing tables properly
+- Video timestamp bug for video about an hour long
+
 ## [0.2.5] - 2026-11-27
 
 ### Added
