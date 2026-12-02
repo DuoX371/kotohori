@@ -151,7 +151,8 @@ String _freqLabel(Object? d) => switch (d) {
   _ => '$d',
 };
 
-const _baseCss = '''
+const _baseCss =
+    '''
 :root { color-scheme: light; --fg:#1d1d1f; --bg:#fff; --muted:#6b6b70; --chip:#ececf0; --line:#e3e3e8; }
 :root.dark { color-scheme: dark; --fg:#ececf0; --bg:#17171a; --muted:#9a9aa2; --chip:#2a2a30; --line:#2c2c33; }
 body { margin:0; padding:12px 16px 32px; font-family: system-ui, "Noto Sans JP", sans-serif; color:var(--fg); background:var(--bg); line-height:1.5; }
@@ -165,6 +166,7 @@ rt { font-size:.5em; color:var(--muted); }
 .glossary-list { margin:4px 0 0; padding-left:1.4em; }
 .empty { color:var(--muted); text-align:center; margin-top:40px; }
 img { max-width:100%; }
+$_tableCss
 .add { float:right; font-size:1.3em; line-height:1; width:2em; height:2em; border:0; border-radius:50%;
   background:var(--chip); color:var(--fg); margin:4px 0 0 8px; }
 /* Quick add: straight to Anki, no editor. Pulses while sending. */
@@ -179,10 +181,18 @@ img { max-width:100%; }
 
 /// Minimal chrome for the Anki Definition field; neutral colours so it works
 /// on light and dark card themes. Dictionary styles.css does the rest.
-const _ankiCss = '''
+const _ankiCss =
+    '''
 .kotohori-definition { text-align:left; }
 .kotohori-definition .entry { margin-top:6px; }
 .kotohori-definition .glossary-list { margin:4px 0 0; padding-left:1.4em; }
+$_tableCss
+''';
+
+const _tableCss = '''
+.gloss-sc-table { border-collapse:collapse; table-layout:auto; }
+.gloss-sc-th, .gloss-sc-td { border:1px solid currentColor; padding:0.25em; vertical-align:top; }
+.gloss-sc-th { font-weight:bold; }
 ''';
 
 /// Chip look for the Anki copy, written on each chip (see [LookupHtmlBuilder.entryHtml]).
