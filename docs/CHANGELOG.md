@@ -9,6 +9,8 @@ new version and date, and start a fresh **Unreleased** above it.
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-02
+
 ### Added
 
 - Tap video length to change to show time remaining
@@ -165,7 +167,8 @@ First beta.
 - 🔔 **Notifications:** the bell walks you through installing a dictionary and
   connecting AnkiDroid, and tells you when a new version is out
 
-[Unreleased]: https://github.com/DuoX371/kotohori/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/DuoX371/kotohori/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/DuoX371/kotohori/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/DuoX371/kotohori/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/DuoX371/kotohori/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/DuoX371/kotohori/compare/v0.2.2...v0.2.3
