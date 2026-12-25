@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kotohori/features/dictionary/data/db.dart';
 import 'package:kotohori/features/dictionary/lookup/lookup.dart';
 
 import '../helpers.dart';
@@ -121,5 +122,27 @@ void main() {
     expect((await lookup.lookup('日本', 5)).groups, isEmpty);
     await env.repo.setAllEnabled(false);
     expect((await lookup.lookup('日本', 0)).groups, isEmpty);
+  });
+
+  test('a name with hundreds of spellings shows only the best ones', () async {
+    final dict = (await env.repo.enabled()).first.id;
+    await env.db.batch(
+      (b) => b.insertAll(env.db.terms, [
+        for (var i = 0; i < 300; i++)
+          TermsCompanion.insert(
+            dictId: dict,
+            expression: '名$i',
+            reading: 'ゆうき',
+            rules: '',
+            score: i,
+            glossary: '[]',
+            termTags: '',
+            definitionTags: '',
+          ),
+      ]),
+    );
+    final r = await lookup.lookup('ゆうき', 0);
+    expect(r.groups, hasLength(maxResults));
+    expect(r.groups.first.expression, '名299');
   });
 }

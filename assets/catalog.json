@@ -21,18 +21,6 @@
       ]
     },
     {
-      "type": "kanji",
-      "items": [
-        {
-          "id": "kanjidic",
-          "name": "KANJIDIC",
-          "description": "Kanji readings, meanings, stroke counts, grade, JLPT level and frequency.",
-          "homepage": "https://github.com/yomidevs/jmdict-yomitan#kanjidic-for-yomitan",
-          "downloadUrl": "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/KANJIDIC_english.zip"
-        }
-      ]
-    },
-    {
       "type": "frequency",
       "items": [
         {

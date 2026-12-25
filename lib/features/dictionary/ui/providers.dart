@@ -35,7 +35,10 @@ final prefsProvider = Provider<SharedPreferences>(
   (_) => throw UnimplementedError(),
 );
 
-final dioProvider = Provider((_) => Dio());
+// Without a limit, Wi-Fi that has no internet keeps a card waiting for minutes.
+final dioProvider = Provider(
+  (_) => Dio(BaseOptions(connectTimeout: const Duration(seconds: 8))),
+);
 final repoProvider = Provider((ref) {
   final paths = ref.watch(appPathsProvider);
   return DictionaryRepo(

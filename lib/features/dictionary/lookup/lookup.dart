@@ -54,6 +54,9 @@ class LookupResult {
 
 const maxScanLength = 20;
 
+/// A name can have hundreds of spellings; the popup asks AnkiDroid about each.
+const maxResults = 32;
+
 /// Yomitan frequency payloads: number | string | {value, displayValue} | {reading, frequency}.
 num? frequencyValue(Object? d) => switch (d) {
   num n => n,
@@ -175,7 +178,10 @@ class Lookup {
       }
       return bestScore(b).compareTo(bestScore(a));
     });
-    return LookupResult(list, list.first.matchedLength);
+    return LookupResult(
+      list.take(maxResults).toList(),
+      list.first.matchedLength,
+    );
   }
 
   Future<void> _attachMeta(
