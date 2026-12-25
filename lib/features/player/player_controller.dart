@@ -226,14 +226,18 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> tapCharacter(Cue cue, int index) async {
     explain.close(); // one popup at a time; a video it paused stays paused
-    if (pauseOnLookup() && player.state.playing) {
-      _resumeOnClose = true;
-      await player.pause();
-    }
+    if (pauseOnLookup()) await pauseForPopup();
     await lookup.tap(cue, index);
   }
 
-  /// Closes the popup; resumes playback only if the lookup paused it.
+  /// Pauses while a popup is open; closing it resumes a video that was playing.
+  Future<void> pauseForPopup() async {
+    if (!player.state.playing) return;
+    _resumeOnClose = true;
+    await player.pause();
+  }
+
+  /// Closes the popup; resumes playback only if it was paused for the popup.
   void closeLookup() {
     lookup.close();
     _resume();
@@ -254,10 +258,7 @@ class PlayerController extends ChangeNotifier {
     required String model,
   }) async {
     lookup.close();
-    if (player.state.playing) {
-      _resumeOnClose = true;
-      await player.pause();
-    }
+    await pauseForPopup();
     explain.start(
       ExplainRequest(
         title: title,

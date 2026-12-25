@@ -581,7 +581,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final (cueIndex, start, highlighted) = h;
     final cue = c.timeline.cues[cueIndex];
     final settings = ref.read(ankiSettingsProvider);
-    c.player.pause();
+    c.pauseForPopup();
     return ref
         .read(cardExporterProvider)
         .prepare(
