@@ -73,23 +73,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   static const _sections = [
-    (
-      icon: Icons.movie_outlined,
-      selected: Icons.movie,
-      label: 'Player',
-      ready: true,
-    ),
+    (icon: Icons.movie_outlined, selected: Icons.movie, label: 'Player'),
     (
       icon: Icons.menu_book_outlined,
       selected: Icons.menu_book,
       label: 'Reader',
-      ready: true,
     ),
     (
       icon: Icons.translate_outlined,
       selected: Icons.translate,
       label: 'Dictionary',
-      ready: true,
     ),
   ];
 
@@ -121,11 +114,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     NavigationRailDestination(
                       icon: Icon(s.icon),
                       selectedIcon: Icon(s.selected),
-                      label: Text(
-                        s.ready ? s.label : '${s.label}\nWIP',
-                        textAlign: TextAlign.center,
-                      ),
-                      disabled: !s.ready,
+                      label: Text(s.label),
                     ),
                 ],
               ),
@@ -145,9 +134,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             NavigationDestination(
               icon: Icon(s.icon),
               selectedIcon: Icon(s.selected),
-              label: s.ready ? s.label : '${s.label} (soon)',
-              enabled: s.ready,
-              tooltip: s.ready ? null : 'Light novel reader: coming soon',
+              label: s.label,
             ),
         ],
       ),

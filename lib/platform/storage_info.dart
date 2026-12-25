@@ -5,8 +5,7 @@ abstract interface class StorageInfo {
   Future<int?> freeBytes(String path);
 }
 
-/// Android: `StatFs` via MainActivity.kt. Other platforms report unknown
-/// (an iOS adapter can implement the same channel later).
+/// Android: `StatFs` via MainActivity.kt. Tests, without it, report unknown.
 class MethodChannelStorageInfo implements StorageInfo {
   static const _channel = MethodChannel('kotohori/storage');
 
