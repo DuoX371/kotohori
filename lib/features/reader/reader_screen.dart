@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app/theme.dart';
 import '../anki/anki_providers.dart';
@@ -90,9 +91,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   double? _charsPerPage;
   Timer? _saveTimer;
 
+  /// Keeps the screen on while reading. Untouched for this long (asleep?), the
+  /// screen may turn off as usual.
+  static const _stayAwake = Duration(minutes: 10);
+  Timer? _sleep;
+
+  void _keepAwake() {
+    WakelockPlus.enable().ignore();
+    _sleep?.cancel();
+    _sleep = Timer(_stayAwake, () => WakelockPlus.disable().ignore());
+  }
+
   @override
   void initState() {
     super.initState();
+    _keepAwake();
     _repo;
     _pace;
     _lifecycle;
@@ -158,6 +171,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _onEvent(ReaderEvent e) {
+    _keepAwake();
     switch (e) {
       case ReaderTap():
         setState(() {
@@ -253,6 +267,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    _sleep?.cancel();
+    WakelockPlus.disable().ignore();
     _saveTimer?.cancel();
     _pause();
     _lifecycle.dispose();
