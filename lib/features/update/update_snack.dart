@@ -32,6 +32,8 @@ void showUpdateSnack(BuildContext context, AppRelease r) {
     SnackBar(
       content: Text('Kotohori ${r.version} is available'),
       duration: const Duration(seconds: 10),
+      // Stays only for a screen reader, which needs longer to reach the button.
+      persist: MediaQuery.accessibleNavigationOf(context),
       action: SnackBarAction(
         label: 'Download',
         onPressed: () =>

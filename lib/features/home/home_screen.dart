@@ -354,6 +354,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text('Removed "${displayName(s.videoName)}" from history'),
+          // A message with a button stays forever by default. Only a screen
+          // reader needs that long to reach it.
+          persist: MediaQuery.accessibleNavigationOf(context),
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () => history.insert(index, s),

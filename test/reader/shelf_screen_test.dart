@@ -265,6 +265,21 @@ void main() {
     expect(repo.finished, {'A': false, 'B': true}); // B was already marked
   });
 
+  testWidgets('the Undo message goes away by itself', (t) async {
+    await pump(t, [book('A', 0.5, lastReadAt: 1)]);
+    await t.pump();
+    await t.tap(find.byTooltip('Select'));
+    await t.pump();
+    await t.tap(find.text('A'));
+    await t.pump();
+    await t.tap(find.text('Mark completed'));
+    await t.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+  });
+
   testWidgets('the tab is remembered; an empty one says what to do', (t) async {
     await pump(t, [book('A', 0)]);
     await t.pump();

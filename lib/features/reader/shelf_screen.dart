@@ -385,6 +385,8 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
     bool finished,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Undo stays only for a screen reader, which needs longer to reach it.
+    final persist = MediaQuery.accessibleNavigationOf(context);
     final repo = ref.read(bookRepoProvider);
     final hashes = _selected!.toList();
     // Undo puts back only the books this changed.
@@ -404,6 +406,7 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
             'Marked $n book${n == 1 ? '' : 's'} '
             '${finished ? 'completed' : 'not completed'}',
           ),
+          persist: persist,
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () => repo.setFinished(changed, !finished),
