@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. The Explain API key is encrypted with a key that
-     never leaves this device, so a restored copy could not be read. -->
+<!-- Android 11 and older. Only settings, history and the bookshelf: with the
+     dictionaries and books, the backup is over Android's 25 MB limit and
+     nothing is saved. The Explain API key stays out too: it is encrypted with a
+     key that never leaves this device, so a restored copy could not be read. -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
-    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
+    <include domain="file" path="library.sqlite"/>
 </full-backup-content>

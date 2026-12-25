@@ -60,6 +60,21 @@ void main() {
     expect(epubs, hasLength(1));
   });
 
+  // Android's backup restores the shelf without the (too big) book files.
+  test('adding a book whose file is gone keeps the place in it', () async {
+    final first = (await repo.addFromFile(epubFile('a.epub'))).book;
+    await repo.savePosition(first.hash, chapter: 0, offset: 3);
+    Directory(p.join(tmp.path, 'books')).deleteSync(recursive: true);
+
+    final again = await repo.addFromFile(epubFile('a.epub'));
+    expect(again.existed, isFalse); // not "Already on your shelf"
+    expect(again.book.offset, 3);
+    expect(again.book.addedAt, first.addedAt);
+    expect(File(repo.epubPath(first.hash)).existsSync(), isTrue);
+    expect(File(again.book.coverPath!).existsSync(), isTrue);
+    expect(await repo.watchAll().first, hasLength(1));
+  });
+
   test('a DRM book leaves no row and no file', () async {
     await expectLater(
       repo.addFromFile(epubFile('drm.epub', drm: true)),

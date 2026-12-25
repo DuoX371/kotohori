@@ -24,17 +24,19 @@ class BookRepo {
   String extractedDir(String hash) => p.join(booksDir, hash);
 
   /// Adds the EPUB at [path]. The same file already on the shelf is not
-  /// copied again ([existed]). Throws [EpubException] before writing anything.
+  /// copied again ([existed]), unless its copy is gone (a restored backup has
+  /// only the shelf): then it is, and the place in it stays.
+  /// Throws [EpubException] before writing anything.
   Future<({Book book, bool existed})> addFromFile(String path) async {
     final bytes = await File(path).readAsBytes();
     final hash = sha256.convert(bytes).toString();
     final known = await (db.select(
       db.books,
     )..where((b) => b.hash.equals(hash))).getSingleOrNull();
-    if (known != null) return (book: known, existed: true);
+    final copy = File(epubPath(hash));
+    if (known != null && copy.existsSync()) return (book: known, existed: true);
 
     final epub = await parseEpubInBackground(bytes);
-    final copy = File(epubPath(hash));
     final cover = epub.cover == null ? null : File(_coverPath(hash));
     try {
       await Directory(booksDir).create(recursive: true);
@@ -49,7 +51,17 @@ class BookRepo {
         addedAt: DateTime.now().millisecondsSinceEpoch,
       );
       return (
-        book: await db.into(db.books).insertReturning(row),
+        book: await db
+            .into(db.books)
+            .insertReturning(
+              row,
+              onConflict: DoUpdate(
+                (_) => BooksCompanion(
+                  coverPath: row.coverPath,
+                  chapterLengths: row.chapterLengths,
+                ),
+              ),
+            ),
         existed: false,
       );
     } on Object {

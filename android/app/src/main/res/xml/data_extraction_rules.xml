@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+. Same exclusions as backup_rules.xml. -->
+<!-- Android 12+. The cloud backup is the same as in backup_rules.xml. Moving to
+     a new device has no size limit, so everything but the API key goes. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
-        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
+        <include domain="file" path="library.sqlite"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show PathNotFoundException;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -541,7 +542,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     child: _error == null
                         ? const CircularProgressIndicator()
                         : Text(
-                            "Couldn't open this book. It may not be a valid EPUB.",
+                            _error is PathNotFoundException
+                                ? "This book's file is missing. Add the EPUB again to continue where you stopped."
+                                : "Couldn't open this book. It may not be a valid EPUB.",
+                            textAlign: TextAlign.center,
                             style: TextStyle(color: theme.text),
                           ),
                   ),
