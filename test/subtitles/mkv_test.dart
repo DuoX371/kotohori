@@ -201,6 +201,12 @@ void main() {
     expect(mkvTrackCues(m.tracks[1], m.blocks[6]!).single.text, 'ヘッダー');
   });
 
+  test('track labels: language, then the name if there is one', () {
+    expect(trackLabel('jpn', null), 'Japanese');
+    expect(trackLabel('en-US', 'Stereo_2.0'), 'English (Stereo 2.0)');
+    expect(trackLabel(null, ''), 'Unknown language');
+  });
+
   test('not an MKV file', () {
     expect(
       () => readMkvSubtitles(

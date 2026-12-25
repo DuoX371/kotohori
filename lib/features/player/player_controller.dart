@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../platform/media_tools.dart' show AudioTrackRef;
 import '../explain/explain_request.dart';
 import '../explain/explain_session.dart';
 import '../subtitles/auto_sync.dart';
@@ -69,11 +70,35 @@ class PlayerController extends ChangeNotifier {
       await native.setProperty('sub-auto', 'no');
       await native.setProperty('sid', 'no');
       await native.setProperty('sub-visibility', 'no');
+      // Japanese audio if there is any, even when another track is the default.
+      await native.setProperty('alang', 'ja,jpn,jp');
     }
     await player.open(
       Media(uri, start: start > Duration.zero ? start : null),
       play: autoplay,
     );
+  }
+
+  /// The video's audio tracks (media_kit adds "auto" and "no" to the list).
+  List<AudioTrack> get audioTracks => [
+    for (final t in player.state.tracks.audio)
+      if (int.tryParse(t.id) != null) t,
+  ];
+
+  /// Which of [audioTracks] is playing; null if none is. Asked from mpv:
+  /// media_kit doesn't know which one mpv picked by itself.
+  Future<AudioTrackRef?> playingAudio() async {
+    final native = player.platform;
+    if (native is! NativePlayer) return null;
+    final id = await native.getProperty('current-tracks/audio/id');
+    final tracks = audioTracks, i = tracks.indexWhere((t) => t.id == id);
+    if (i < 0) return null;
+    return (index: i, count: tracks.length, language: tracks[i].language);
+  }
+
+  Future<void> setAudioTrack(AudioTrack t) async {
+    await player.setAudioTrack(t);
+    notifyListeners();
   }
 
   Duration get position => player.state.position;

@@ -606,6 +606,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             widget.title,
           ), // "Show - 02", not the release file name
           videoSource: widget.videoUri,
+          audioTrack: c.playingAudio,
           screenshot: () => c.cardFrame(cue),
         );
   }

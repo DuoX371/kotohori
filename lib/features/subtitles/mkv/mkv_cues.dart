@@ -41,20 +41,23 @@ String _afterCommas(String s, int n) {
 }
 
 /// Two-letter language code from either tag style: `eng`/`en`/`en-US` → `en`, `jpn` → `ja`.
-String mkvLanguageCode(MkvTrack t) {
-  final primary = (t.language ?? 'und').toLowerCase().split('-').first;
+String mkvLanguageCode(MkvTrack t) => _languageCode(t.language);
+
+String _languageCode(String? tag) {
+  final primary = (tag ?? 'und').toLowerCase().split('-').first;
   return _threeToTwo[primary] ?? primary;
 }
 
 /// "English (CR)", "Japanese", "Spanish (Latin America CR)": what a person picks from.
-String mkvTrackLabel(MkvTrack t) {
-  final tag = t.language?.toLowerCase();
+String mkvTrackLabel(MkvTrack t) => trackLabel(t.language, t.name);
+
+String trackLabel(String? language, String? trackName) {
   final lang =
-      _languages[tag] ??
-      _languages[mkvLanguageCode(t)] ??
-      t.language ??
+      _languages[language?.toLowerCase()] ??
+      _languages[_languageCode(language)] ??
+      language ??
       'Unknown language';
-  final name = t.name?.replaceAll('_', ' ').trim();
+  final name = trackName?.replaceAll('_', ' ').trim();
   return name == null || name.isEmpty ? lang : '$lang ($name)';
 }
 

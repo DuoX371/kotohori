@@ -109,6 +109,7 @@ class CardExporter {
     required String videoTitle,
     // Absent for a book: no screenshot and no sentence audio, and no warning.
     String? videoSource,
+    Future<AudioTrackRef?> Function()? audioTrack,
     Future<Uint8List?> Function()? screenshot,
   }) {
     final d = CardDraft(
@@ -141,7 +142,12 @@ class CardExporter {
           settings.paddingBeforeMs,
           settings.paddingAfterMs,
         );
-        d.audioPath = await saveAudio(videoSource!, start, end);
+        d.audioPath = await saveAudio(
+          videoSource!,
+          start,
+          end,
+          track: await audioTrack?.call(),
+        );
       } catch (e) {
         d.mediaWarnings.add(
           'Sentence audio unavailable: ${e is PlatformException ? e.message : e}',
@@ -203,14 +209,16 @@ class CardExporter {
   Future<String> saveAudio(
     String videoSource,
     Duration start,
-    Duration end,
-  ) async {
+    Duration end, {
+    AudioTrackRef? track,
+  }) async {
     final path = _newFile('m4a');
     await media.clipAudio(
       source: videoSource,
       start: start,
       end: end,
       outPath: path,
+      track: track,
     );
     return path;
   }

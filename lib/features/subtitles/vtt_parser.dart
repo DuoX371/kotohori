@@ -4,7 +4,7 @@ final _timing = RegExp(
   r'(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})',
 );
 
-/// WebVTT. Skips NOTE/STYLE/REGION blocks; strips tags (`<c.x>`, `<i>`, `<00:01.000>`)
+/// WebVTT. Skips NOTE/STYLE/REGION blocks; drops ruby readings; strips tags (`<c.x>`, `<i>`, `<00:01.000>`)
 /// and decodes the common entities.
 List<Cue> parseVtt(String text) {
   final cues = <Cue>[];
@@ -18,7 +18,10 @@ List<Cue> parseVtt(String text) {
     if (t < 0 || t > 1) continue; // header, NOTE, STYLE, REGION blocks have no timing line up front
     final m = _timing.firstMatch(lines[t])!;
     final body = _entities(
-      lines.skip(t + 1).join('\n').replaceAll(RegExp(r'<[^>]*>'), ''),
+      lines
+          .skip(t + 1)
+          .join('\n')
+          .replaceAll(RegExp(r'<rt[^>]*>.*?</rt>|<[^>]*>'), ''),
     ).trim();
     cues.add(Cue(0, _time(m, 1), _time(m, 5), body));
   }

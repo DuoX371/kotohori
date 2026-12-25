@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /** Card media: sentence-audio clips and JPEG encoding (dart:ui has no JPEG encoder). */
@@ -70,6 +71,9 @@ class MediaTools(private val context: Context) : MethodChannel.MethodCallHandler
                             call.argument<Number>("endMs")!!.toLong() * 1000,
                             File(call.argument<String>("out")!!),
                             (call.argument<Number>("padEndMs")?.toLong() ?: 0) * 1000,
+                            call.argument<Int>("track") ?: 0,
+                            call.argument<Int>("trackCount"),
+                            call.argument<String>("language"),
                         )
                         null
                     }
@@ -94,22 +98,39 @@ class MediaTools(private val context: Context) : MethodChannel.MethodCallHandler
     }
 
     /**
-     * Writes [startUs]..[endUs] of the first audio track of [source] (file path or
+     * The extractor's number for audio track [index] of the [count] the player sees.
+     * Android leaves out tracks it can't read (TrueHD…), which shifts the others:
+     * then the language decides.
+     */
+    private fun audioTrack(ex: MediaExtractor, index: Int, count: Int?, language: String?): Int {
+        val audio = (0 until ex.trackCount).filter {
+            ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+        }
+        if (audio.isEmpty()) throw IllegalStateException("This video has no audio track")
+        if (count == null || count == audio.size) return audio[index]
+        fun iso3(tag: String?) = tag?.let { runCatching { Locale.forLanguageTag(it).isO3Language }.getOrNull() }
+        return audio.firstOrNull { iso3(ex.getTrackFormat(it).getString(MediaFormat.KEY_LANGUAGE)) == iso3(language) }
+            ?: throw IllegalStateException("This phone can't read the audio track that is playing")
+    }
+
+    /**
+     * Writes [startUs]..[endUs] of an audio track of [source] (file path or
      * content:// URI) to [out] as AAC in .m4a. AAC is copied as-is (exact, instant);
      * anything else Android can decode (Opus, FLAC, Vorbis, MP3…) is re-encoded to AAC.
+     * [padEndUs] > 0 appends that much silence (forces re-encoding).
      */
-    /** [padEndUs] > 0 appends that much silence (forces re-encoding). */
-    private fun clipAudio(source: String, startUs: Long, endUs: Long, out: File, padEndUs: Long = 0) {
+    private fun clipAudio(
+        source: String, startUs: Long, endUs: Long, out: File, padEndUs: Long,
+        track: Int, trackCount: Int?, language: String?,
+    ) {
         out.parentFile?.mkdirs()
         val extractor = MediaExtractor()
         try {
             if (source.startsWith("content://")) extractor.setDataSource(context, Uri.parse(source), null)
             else extractor.setDataSource(source)
-            val track = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: throw IllegalStateException("This video has no audio track")
-            extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
+            val chosen = audioTrack(extractor, track, trackCount, language)
+            extractor.selectTrack(chosen)
+            val format = extractor.getTrackFormat(chosen)
             extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             if (padEndUs == 0L && format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC) {
                 copy(extractor, format, startUs, endUs, out)

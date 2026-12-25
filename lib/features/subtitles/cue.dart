@@ -11,12 +11,23 @@ class Cue {
   String toString() => 'Cue($index, $start–$end, $text)';
 }
 
-/// Sorts by start, drops empty/duplicate cues (ASS often repeats a line on
-/// several layers for outlines), and renumbers from 0.
+/// A reading in brackets right after its kanji: the （た） of 食（た）べる.
+final _reading = RegExp(
+  r'(?<=[\p{Script=Han}〆ヶ])[（(][\p{Script=Hiragana}\p{Script=Katakana}ーﾞﾟ・ 　]+[）)]',
+  unicode: true,
+);
+
+/// Drops readings in brackets (they split words, so lookups fail), sorts by
+/// start, drops empty/duplicate cues (ASS often repeats a line on several
+/// layers for outlines), and renumbers from 0.
 List<Cue> normalizeCues(Iterable<Cue> cues) {
   final seen = <(Duration, Duration, String)>{};
   final list =
       cues
+          .map(
+            (c) =>
+                Cue(c.index, c.start, c.end, c.text.replaceAll(_reading, '')),
+          )
           .where(
             (c) =>
                 c.text.trim().isNotEmpty &&

@@ -213,4 +213,37 @@ void main() {
       expect(t.cardFrameTime(blink, ms(0)), ms(5100));
     });
   });
+
+  group('readings in brackets', () {
+    String text(String line) =>
+        parseSrt('1\n00:00:01,000 --> 00:00:02,000\n$line').single.text;
+
+    test('are dropped after kanji, so the word stays whole', () {
+      expect(text('食（た）べなかった'), '食べなかった');
+      expect(text('食(た)べなかった'), '食べなかった');
+      expect(text('佐々木（ささき）さんと王（ワン）さん'), '佐々木さんと王さん');
+      expect(text('山田太郎（やまだ　たろう）'), '山田太郎');
+    });
+
+    test('other brackets stay: speakers, sounds, notes', () {
+      for (final line in [
+        '（まひろ）おはよう',
+        '（田中）うん',
+        '行こう（ガチャ）',
+        '本当（ため息）',
+        '会議（9時）',
+        '東京\n（ベルの音）はい',
+      ]) {
+        expect(text(line), line);
+      }
+    });
+
+    test('ruby in WebVTT is a reading too', () {
+      final cue = parseVtt(
+        'WEBVTT\n\n00:01.000 --> 00:02.000\n'
+        '<ruby>食<rt>た</rt></ruby>べなかった',
+      ).single;
+      expect(cue.text, '食べなかった');
+    });
+  });
 }

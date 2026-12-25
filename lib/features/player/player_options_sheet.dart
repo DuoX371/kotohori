@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:media_kit/media_kit.dart' show AudioTrack;
 
+import '../../platform/media_tools.dart' show AudioTrackRef;
 import '../settings/player_settings.dart';
 import '../settings/subtitle_style_screen.dart';
+import '../subtitles/mkv/mkv_cues.dart' show trackLabel;
 
 import 'cue_list.dart';
 import 'player_controller.dart';
@@ -99,6 +102,12 @@ class _PlayerOptions extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (c.audioTracks.length > 1)
+              AudioTile(
+                tracks: c.audioTracks,
+                playing: c.playingAudio(),
+                onPick: c.setAudioTrack,
+              ),
             SwitchListTile(
               secondary: const Icon(Icons.subtitles_outlined),
               title: const Text('Subtitles'),
@@ -202,4 +211,49 @@ class _PlayerOptions extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Picks which of the video's audio [tracks] plays.
+class AudioTile extends StatelessWidget {
+  const AudioTile({
+    super.key,
+    required this.tracks,
+    required this.playing,
+    required this.onPick,
+  });
+  final List<AudioTrack> tracks;
+  final Future<AudioTrackRef?> playing;
+  final ValueChanged<AudioTrack> onPick;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.audiotrack_outlined),
+    title: const Text('Audio'),
+    trailing: SizedBox(
+      width: 220,
+      child: FutureBuilder(
+        future: playing,
+        builder: (context, playing) => DropdownButton<AudioTrack>(
+          value: switch (playing.data) {
+            final p? => tracks[p.index],
+            null => null,
+          },
+          hint: const Text('Choose'),
+          isExpanded: true,
+          underline: const SizedBox(),
+          items: [
+            for (final t in tracks)
+              DropdownMenuItem(
+                value: t,
+                child: Text(
+                  trackLabel(t.language, t.title),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (t) => onPick(t!),
+        ),
+      ),
+    ),
+  );
 }

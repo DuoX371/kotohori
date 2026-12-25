@@ -1,15 +1,20 @@
 import 'package:flutter/services.dart';
 
+/// An audio track of a video: its place among the [count] audio tracks (from
+/// 0), and its language tag if it has one.
+typedef AudioTrackRef = ({int index, int count, String? language});
+
 /// Native media helpers for card export (MediaTools.kt on Android).
 abstract interface class MediaTools {
   /// Writes [start]..[end] of the video's audio to [outPath] (.m4a, AAC),
-  /// followed by [padEnd] of silence.
+  /// followed by [padEnd] of silence. From [track], or the first by default.
   Future<void> clipAudio({
     required String source,
     required Duration start,
     required Duration end,
     required String outPath,
     Duration padEnd = Duration.zero,
+    AudioTrackRef? track,
   });
 
   /// Plays a local audio file (card editor preview); replaces any clip still playing.
@@ -37,7 +42,11 @@ class MethodChannelMediaTools implements MediaTools {
     required Duration end,
     required String outPath,
     Duration padEnd = Duration.zero,
+    AudioTrackRef? track,
   }) => _ch.invokeMethod('clipAudio', {
+    'track': track?.index,
+    'trackCount': track?.count,
+    'language': track?.language,
     'padEndMs': padEnd.inMilliseconds,
     'source': source,
     'startMs': start.inMilliseconds,
