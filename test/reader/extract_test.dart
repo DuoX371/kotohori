@@ -72,6 +72,30 @@ void main() {
     expect('<!DOCTYPE'.allMatches(fix(standard)), hasLength(1));
   });
 
+  // The rule only covers what comes after it, so it must lead the head.
+  test('a page may not run scripts or load anything from the web', () {
+    String fix(String s) => utf8.decode(hidePage(utf8.encode(s)));
+    final rule = RegExp(
+      r'<head[^>]*><meta http-equiv="Content-Security-Policy" '
+      r'''content="default-src 'none';[^"]*"/>''',
+    );
+    for (final page in [
+      '<html><head><script src="a.js"></script></head><body/></html>',
+      '<html><head id="h" ><script>x</script></head><body/></html>',
+      '<html><!-- <head> --><head><script>x</script></head><body/></html>',
+      '<html><head/><body><script>x</script></body></html>',
+      '<html lang="ja"><body><header>本</header></body></html>',
+    ]) {
+      final fixed = fix(page), at = rule.firstMatch(fixed);
+      expect(at, isNotNull, reason: page);
+      expect(fixed.replaceAll(RegExp('<!--.*?-->'), ''), contains(rule));
+      final script = fixed.indexOf('<script');
+      expect(script < 0 || script > at!.end, isTrue, reason: page);
+      expect(RegExp('</head>').allMatches(fixed), hasLength(1));
+    }
+    expect(fix('<container/>'), '<container/>'); // not a page
+  });
+
   test('a folder unpacked by an older version is unpacked again', () async {
     final tmp = Directory.systemTemp.createTempSync('kotohori_extract');
     addTearDown(() => tmp.deleteSync(recursive: true));

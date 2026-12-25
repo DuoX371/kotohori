@@ -548,13 +548,17 @@
       });
     },
     go: function (ch, at) { go(ch, at); },
+    // Before the page is laid out it has no pages: a turn would count as the
+    // chapter's edge and skip it.
     next: function () {
+      if (!state.ready) return;
       if (state.scroll) {
         if (!atEnd()) step(true);
       } else if (state.page + 1 < state.pages) show(state.page + 1);
       else post({ t: 'edge', dir: 'next' });
     },
     prev: function () {
+      if (!state.ready) return;
       if (state.scroll) {
         if (!atStart()) step(false);
       } else if (state.page > 0) show(state.page - 1);

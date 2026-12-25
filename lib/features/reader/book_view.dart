@@ -43,7 +43,10 @@ Future<void> extractEpub(String epubPath, String dir) async {
       if (!f.isFile) continue;
       final out = p.normalize(p.joinAll([root, ...f.name.split('/')]));
       if (!p.isWithin(root, out)) continue; // never write outside the folder
-      final isPage = RegExp(r'\.x?html?$', caseSensitive: false).hasMatch(out);
+      final isPage = RegExp(
+        r'\.(x?html?|xht|xml)$',
+        caseSensitive: false,
+      ).hasMatch(out);
       File(out)
         ..createSync(recursive: true)
         ..writeAsBytesSync(isPage ? hidePage(f.content) : f.content);
@@ -53,20 +56,43 @@ Future<void> extractEpub(String epubPath, String dir) async {
   });
 }
 
-const _unpackedMarker = '.kotohori-unpacked-3';
+const _unpackedMarker = '.kotohori-unpacked-4';
 
-/// A chapter file with a style that keeps it invisible until the reader
-/// script has laid it out (it removes `#kh-hide`). Otherwise the book's own
-/// horizontal layout shows for a moment when a book opens. In the head, so
-/// the text (and reading positions) are untouched.
+/// Leads every page's head, where it doesn't touch the text (and reading
+/// positions).
+/// - The rule: a book shows its own files, and runs no scripts and loads
+///   nothing from the web. The reader's script isn't the page's, so it runs.
+/// - The style keeps the page invisible until the reader script has laid it
+///   out (it removes `#kh-hide`). Otherwise the book's own horizontal layout
+///   shows for a moment when a book opens.
+const _pageHead =
+    '<meta http-equiv="Content-Security-Policy" content="'
+    "default-src 'none'; img-src file: data:; media-src file: data:; "
+    "font-src file: data:; style-src file: data: 'unsafe-inline'"
+    '"/><style id="kh-hide">html{visibility:hidden !important}</style>';
+
+final _headOrRoot = RegExp(
+  r'<!--.*?-->|<(html|head)(?:\s[^>]*?)?(/?)>',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// A chapter file with [_pageHead].
+/// shortcut: finds the head by its tag; a file built to hide it (or an SVG
+/// chapter) keeps its scripts. Block the web in the WebView too if that matters.
 List<int> hidePage(List<int> bytes) {
   var html = utf8.decode(bytes, allowMalformed: true);
-  final head = RegExp('</head>', caseSensitive: false).firstMatch(html);
-  if (head == null) return bytes;
-  html =
-      '${html.substring(0, head.start)}'
-      '<style id="kh-hide">html{visibility:hidden !important}</style>'
-      '${html.substring(head.start)}';
+  final tags = _headOrRoot.allMatches(html).where((m) => m[1] != null);
+  final root = tags.firstOrNull;
+  if (root == null) return bytes;
+  final head = tags.where((m) => m[1]!.toLowerCase() == 'head').firstOrNull;
+  html = head != null && head[2]!.isEmpty
+      ? html.replaceRange(head.end, head.end, _pageHead)
+      : html.replaceRange(
+          head?.start ?? root.end, // <head/>, or none at all
+          head?.end ?? root.end,
+          '<head>$_pageHead</head>',
+        );
   if (!html.toLowerCase().contains('<!doctype')) {
     final decl = RegExp(r'^\s*<\?xml[^>]*\?>').firstMatch(html);
     final at = decl?.end ?? 0;
@@ -193,14 +219,13 @@ class BookViewController {
   String _chapterFile(int i) =>
       p.joinAll([extractedDir, ...epub.spine[i].href.split('/')]);
 
-  /// Scroll mode's page: empty, hidden like a chapter until laid out (see
-  /// [hidePage]). The chapters are put into it once it has loaded.
+  /// Scroll mode's page: empty, with the same rule as a chapter and hidden like
+  /// one. The chapters are put into it once it has loaded.
   Future<String> _bookPage() async {
     final f = File(p.join(extractedDir, 'kotohori-book.html'));
     await f.writeAsString(
-      '<!DOCTYPE html><html><head><meta charset="utf-8">'
-      '<style id="kh-hide">html{visibility:hidden !important}</style>'
-      '</head><body></body></html>',
+      '<!DOCTYPE html><html><head>$_pageHead<meta charset="utf-8"></head>'
+      '<body></body></html>',
     );
     return f.path;
   }
