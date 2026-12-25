@@ -9,6 +9,23 @@ new version and date, and start a fresh **Unreleased** above it.
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-26
+
+### Added
+
+- Audio track option in player settings
+- Screen stays on while reading
+
+### Fixed
+
+- Words with the reading in brackets, like 食（た）べる, can now be looked up
+- Video continues after closing the add card popup
+- Holding an arrow key skipping a chapter in reader
+- Reader page count and saved position on pages with only pictures
+- Adding a card getting stuck on bad Wi-Fi
+- Android backup now saves settings and reading progress
+- Undo messages staying on screen forever
+
 ## [0.2.6] - 2026-12-02
 
 ### Added
@@ -167,7 +184,8 @@ First beta.
 - 🔔 **Notifications:** the bell walks you through installing a dictionary and
   connecting AnkiDroid, and tells you when a new version is out
 
-[Unreleased]: https://github.com/DuoX371/kotohori/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/DuoX371/kotohori/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/DuoX371/kotohori/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/DuoX371/kotohori/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/DuoX371/kotohori/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/DuoX371/kotohori/compare/v0.2.3...v0.2.4
