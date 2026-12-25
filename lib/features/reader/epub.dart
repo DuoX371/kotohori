@@ -360,7 +360,7 @@ String visibleText(String xhtml) {
       entityMapping: const XmlDefaultEntityMapping.html5(),
     );
   } on Object {
-    return '';
+    return _looseText(xhtml);
   }
   final body = _named(doc, 'body').firstOrNull;
   if (body == null) return '';
@@ -378,3 +378,16 @@ String visibleText(String xhtml) {
   walk(body);
   return out.toString();
 }
+
+final _bodyTag = RegExp(r'<body\b[^>]*>', caseSensitive: false);
+final _notText = RegExp(
+  '<!--.*?-->|<(${_hidden.join('|')})\\b.*?</\\1\\s*>|<[^>]*>',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// [visibleText] of HTML that isn't valid XML (an unclosed `<br>`), which
+/// WebView still shows.
+String _looseText(String html) => const XmlDefaultEntityMapping.html5().decode(
+  html.substring(_bodyTag.firstMatch(html)?.end ?? 0).replaceAll(_notText, ''),
+);

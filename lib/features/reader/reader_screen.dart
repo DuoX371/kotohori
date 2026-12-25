@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,8 +48,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     lookup: ref.read(lookupProvider).lookup,
     explain: _askAi,
   );
-  late final List<int> _lengths =
-      (jsonDecode(widget.book.chapterLengths) as List).cast<int>();
+  late List<int> _lengths = (jsonDecode(widget.book.chapterLengths) as List)
+      .cast<int>();
   final _keys = FocusNode(debugLabel: 'reader keys');
   final _ankiChanged = ValueNotifier(0);
   late final _lifecycle = AppLifecycleListener(onPause: _pause);
@@ -106,6 +107,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       final hash = widget.book.hash;
       final path = repo.epubPath(hash);
       final epub = await loadEpub(path);
+      // Books added by an older version may have wrong lengths stored.
+      final lengths = [for (final c in epub.spine) c.length];
+      if (!listEquals(lengths, _lengths)) {
+        _lengths = lengths;
+        await repo.setChapterLengths(hash, lengths);
+      }
       await extractEpub(path, repo.extractedDir(hash));
       await ref
           .read(bookDetailsProvider(hash).future)
@@ -183,13 +190,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           }
         }
       case ReaderPos():
-        // Characters per page, learnt from a chapter long enough to tell:
-        // the basis of the whole-book page estimate.
         final chapter = _view?.chapter;
-        if (chapter != null && e.pages >= 3) {
-          _charsPerPage = _lengths[chapter] / e.pages;
-        }
         if (chapter != null) {
+          _charsPerPage =
+              learnCharsPerPage(_lengths[chapter], e.pages) ?? _charsPerPage;
           _at = charsRead(_lengths, chapter: chapter, offset: e.offset);
           _clock.at(_time.elapsed, _at!);
         }

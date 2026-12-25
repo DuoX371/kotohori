@@ -213,26 +213,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  /// [resume]: the restored session's subtitle sync; a fresh Play starts with no offset.
+  /// [resume]: where to continue; by default where this video last stopped.
   Future<void> _play({ResumePoint? resume}) async {
     final v = _video!;
     final session = ref.read(lastSessionProvider.notifier);
     final thumbFile = _thumbFor(v.uri);
+    resume ??= ref
+        .read(playHistoryProvider.notifier)
+        .resumePointFor(v.uri, subsUri: _subs?.uri);
+    final played = LastSession(
+      videoUri: v.uri,
+      videoName: v.name,
+      subsUri: _subs?.uri,
+      subsName: _subs?.name,
+    );
     await session.save(
-      LastSession(
-        videoUri: v.uri,
-        videoName: v.name,
-        subsUri: _subs?.uri,
-        subsName: _subs?.name,
-      ).withResumePoint(
-        resume ??
-            (
-              position: Duration.zero,
-              offset: Duration.zero,
-              subtitlesOn: true,
-              sync: const [],
-            ),
-      ),
+      resume == null ? played : played.withResumePoint(resume),
     );
     if (!mounted) return;
     await Navigator.of(context).push(

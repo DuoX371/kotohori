@@ -178,7 +178,8 @@ class PlayerController extends ChangeNotifier {
   bool subtitlesOn = true;
 
   ResumePoint get resumePoint => (
-    position: position,
+    // A finished video starts over next time.
+    position: player.state.completed ? Duration.zero : position,
     offset: timeline.offset,
     subtitlesOn: subtitlesOn,
     sync: sync,

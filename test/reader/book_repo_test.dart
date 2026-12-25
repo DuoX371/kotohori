@@ -39,6 +39,15 @@ void main() {
     expect(r.book.chapterLengths, '[5]');
   });
 
+  test('chapter lengths can be corrected later', () async {
+    final r = await repo.addFromFile(epubFile('a.epub'));
+    await repo.setChapterLengths(r.book.hash, [5, 20]);
+    await repo.savePosition(r.book.hash, chapter: 1, offset: 5);
+    final book = (await repo.watchAll().first).single;
+    expect(book.chapterLengths, '[5,20]');
+    expect(book.progress, 10 / 25);
+  });
+
   test('the same book from another place is not stored twice', () async {
     final first = await repo.addFromFile(epubFile('a.epub'));
     final again = await repo.addFromFile(epubFile('copy of a.epub'));

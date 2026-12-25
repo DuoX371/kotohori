@@ -12,6 +12,12 @@ double bookProgress(List<int> lengths, int chapter, int offset) {
   return (read / total).clamp(0.0, 1.0);
 }
 
+/// Characters per page, for [bookPages], from a chapter of [length] characters
+/// on [pages] pages; null if it can't tell. Pictures fill pages without text,
+/// and even a small screen at the largest font fits more than 30 characters.
+double? learnCharsPerPage(int length, int pages) =>
+    pages >= 3 && length / pages > 30 ? length / pages : null;
+
 /// The page number in the whole book and the book's page count, estimated:
 /// other chapters at [charsPerPage] (each at least one page: covers and
 /// pictures), the current one with its real [chapterPages]. [page] is the

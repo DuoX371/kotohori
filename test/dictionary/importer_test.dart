@@ -1,14 +1,37 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotohori/core/errors.dart';
 import 'package:kotohori/features/dictionary/data/db.dart';
+import 'package:kotohori/features/dictionary/data/dictionary_repo.dart';
 import 'package:kotohori/features/dictionary/import/importer.dart';
 import 'package:kotohori/features/dictionary/import/index_json.dart';
 import 'package:path/path.dart' as p;
 
 import '../helpers.dart';
+
+/// Runs [then] once, right before the first row is deleted from `terms`.
+class _OnPurge extends QueryInterceptor {
+  Future<void> Function()? then;
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final run = then;
+    if (run != null && statement.startsWith('DELETE FROM terms ')) {
+      then = null;
+      await run();
+    }
+    return executor.runUpdate(statement, args);
+  }
+}
 
 void main() {
   late TestEnv env;
@@ -111,6 +134,33 @@ void main() {
     await env.repo.deleteAll();
     expect(await count('terms'), 0);
   });
+
+  test(
+    'a dictionary installed during a purge keeps its rows and media',
+    () async {
+      final onPurge = _OnPurge();
+      final db = AppDb(NativeDatabase.memory().interceptWith(onPurge));
+      addTearDown(db.close);
+      Future<ImportResult> import(String fixture) => importDictionaryZip(
+        db,
+        zipFixture(fixture, env.tmp),
+        mediaRoot: env.mediaRoot,
+      );
+      final old = await import('mini_b');
+      late ImportResult fresh;
+      onPurge.then = () async => fresh = await import('mini_a');
+      await DictionaryRepo(db, mediaRoot: env.mediaRoot).delete(old.dictId);
+
+      final ids = [for (final t in await db.select(db.terms).get()) t.dictId];
+      expect(ids, List.filled(10, fresh.dictId));
+      expect(await db.select(db.termMeta).get(), hasLength(3));
+      expect(
+        File(p.join(env.mediaRoot, '${fresh.dictId}', 'img', 'dot.png'))
+            .existsSync(),
+        isTrue,
+      );
+    },
+  );
 
   test('invalid zips are rejected and leave nothing behind', () async {
     final notZip = File(p.join(env.tmp.path, 'x.zip'))

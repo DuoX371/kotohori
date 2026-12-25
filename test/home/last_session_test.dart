@@ -118,6 +118,41 @@ void main() {
     expect(uris(c), before);
   });
 
+  test('playing a known video again continues where it stopped', () async {
+    final c = await container();
+    const sync = [SyncSegment(Duration.zero, Duration(seconds: -32))];
+    await c
+        .read(lastSessionProvider.notifier)
+        .save(
+          const LastSession(
+            videoUri: 'content://v1',
+            videoName: 'ep1.mkv',
+            subsUri: 'content://s1',
+            position: Duration(minutes: 12),
+            offset: Duration(milliseconds: 500),
+            subtitlesOn: false,
+            sync: sync,
+          ),
+        );
+    await c.read(lastSessionProvider.notifier).save(ep(2)); // another since
+    final h = c.read(playHistoryProvider.notifier);
+
+    final same = h.resumePointFor('content://v1', subsUri: 'content://s1')!;
+    expect(same.position, const Duration(minutes: 12));
+    expect(same.offset, const Duration(milliseconds: 500));
+    expect(same.subtitlesOn, isFalse);
+    expect(same.sync, sync);
+
+    // Other subtitles: the old timing would not fit them.
+    final other = h.resumePointFor('content://v1', subsUri: 'content://s9')!;
+    expect(other.position, const Duration(minutes: 12));
+    expect(other.offset, Duration.zero);
+    expect(other.subtitlesOn, isTrue);
+    expect(other.sync, isEmpty);
+
+    expect(h.resumePointFor('content://new'), isNull);
+  });
+
   test('history starts from the last video of an older version', () async {
     final c = await container({
       'session.last': '{"videoUri":"content://old","videoName":"old.mkv"}',

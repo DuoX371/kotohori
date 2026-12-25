@@ -28,6 +28,16 @@ void main() {
     },
   );
 
+  test('page size is learnt from a chapter of 3 or more pages of text', () {
+    expect(learnCharsPerPage(900, 3), 300);
+    expect(learnCharsPerPage(900, 2), isNull);
+  });
+
+  test('page size is not learnt from a chapter of pictures', () {
+    expect(learnCharsPerPage(0, 4), isNull);
+    expect(learnCharsPerPage(8, 4), isNull); // only the line breaks between
+  });
+
   test('empty chapters (covers, pictures) still count one page', () {
     expect(
       bookPages(

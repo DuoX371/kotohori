@@ -103,6 +103,17 @@ void main() {
     );
   });
 
+  test('visibleText reads HTML that is not valid XML', () {
+    expect(
+      visibleText(
+        '<html><head><title>t</title></head><body class=main><!-- <p> -->'
+        '<p>吾輩は<br><ruby>猫<rt>ねこ</rt></ruby>である。&amp;<script>x</script>'
+        '</body></html>',
+      ),
+      '吾輩は猫である。&',
+    );
+  });
+
   test('details: publisher, year, language, blurb and calibre series', () {
     final d = epubDetails(
       buildEpub(

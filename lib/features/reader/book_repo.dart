@@ -88,6 +88,12 @@ class BookRepo {
     );
   }
 
+  /// Corrects the lengths stored when the book was added.
+  Future<void> setChapterLengths(String hash, List<int> lengths) =>
+      (db.update(db.books)..where((b) => b.hash.equals(hash))).write(
+        BooksCompanion(chapterLengths: Value(jsonEncode(lengths))),
+      );
+
   /// Adds [ms] of reading to the book's total.
   Future<void> addReadingTime(String hash, int ms) async {
     if (ms <= 0) return;

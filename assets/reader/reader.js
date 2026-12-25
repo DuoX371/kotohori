@@ -264,8 +264,25 @@
     return found || at;
   }
 
-  // Pages mode: offset of the first character on the current page.
-  function currentOffset() { return firstWhere(reached, textNodes(document.body)); }
+  // Pages mode: how many pages the text [nodes] reaches; pages after them hold
+  // only pictures.
+  function textPages(nodes) {
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      for (var j = nodes[i].data.length - 1; j >= 0; j--) {
+        var r = charRect(nodes[i], j);
+        if (r) return pageOfRect(r) + 1;
+      }
+    }
+    return 0;
+  }
+
+  // Pages mode: offset of the first character on the current page. Pages after
+  // the text count on from its length, one each, so every picture has a place.
+  function currentOffset() {
+    var nodes = textNodes(document.body), at = firstWhere(reached, nodes);
+    if (at < visible(document.body).length) return at;
+    return Math.max(0, at + state.page - textPages(nodes));
+  }
 
   // [anchor]: keep this offset as the place (re-layout); otherwise the place
   // becomes the first character of the page (a page turn).
@@ -349,8 +366,11 @@
         var r = el && el.getClientRects()[0];
         return show(r ? pageOfRect(r) : 0);
       }
-      var l = locate(at || 0, textNodes(document.body)), c = l && charRect(l.node, l.index);
-      return show(c ? pageOfRect(c) : 0, at || 0);
+      at = at || 0;
+      var nodes = textNodes(document.body), past = at - visible(document.body).length;
+      if (past >= 0) return show(textPages(nodes) + past, at);
+      var l = locate(at, nodes), c = l && charRect(l.node, l.index);
+      return show(c ? pageOfRect(c) : 0, at);
     }
     var s = sections[ch];
     if (!s) return;
@@ -363,8 +383,9 @@
       if (tr) scrollTo(tr);
       return scrolled();
     }
-    var offset = at === 'end' ? Math.max(0, s.len - 1) : (at || 0);
-    var hit = (s.len && rectAt({ ch: ch, offset: offset }, at === 'end' ? -1 : 1)) ||
+    var end = at === 'end' || at >= s.len; // past the text: see currentOffset
+    var offset = end ? Math.max(0, s.len - 1) : (at || 0);
+    var hit = (s.len && rectAt({ ch: ch, offset: offset }, end ? -1 : 1)) ||
       s.el.getClientRects()[0];
     if (hit) scrollTo(hit);
     scrolled({ ch: ch, offset: offset });

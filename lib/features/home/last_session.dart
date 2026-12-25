@@ -6,7 +6,7 @@ import '../dictionary/ui/providers.dart' show prefsProvider;
 import '../player/player_controller.dart' show ResumePoint;
 import '../subtitles/auto_sync.dart';
 
-/// The last video played: its subtitles and their sync (not the playback position).
+/// A video played: where it stopped, its subtitles and their sync.
 class LastSession {
   const LastSession({
     required this.videoUri,
@@ -132,6 +132,19 @@ class PlayHistoryNotifier extends Notifier<List<LastSession>> {
   Future<void> add(LastSession s) => _set(
     [s, ...state.where((e) => e.videoUri != s.videoUri)].take(max).toList(),
   );
+
+  /// Where a video in the history stopped; null if it isn't there. Subtitle
+  /// timing only fits the subtitles it was made for, so others start fresh.
+  ResumePoint? resumePointFor(String videoUri, {String? subsUri}) {
+    final s = state.where((e) => e.videoUri == videoUri).firstOrNull;
+    if (s == null || s.subsUri == subsUri) return s?.resumePoint;
+    return (
+      position: s.position,
+      offset: Duration.zero,
+      subtitlesOn: true,
+      sync: const [],
+    );
+  }
 
   Future<void> remove(String videoUri) =>
       _set(state.where((e) => e.videoUri != videoUri).toList());

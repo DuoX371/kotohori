@@ -301,9 +301,13 @@ Future<void> purgeOrphans(
   if (includeUnfinished) {
     await db.dictionaries.deleteWhere((d) => d.importedAt.isNull());
   }
-  final live = (await db.select(db.dictionaries).get())
-      .map((d) => d.id)
-      .toSet();
+  // Asked per id, after its rows or folder were seen: a dictionary installed
+  // meanwhile (another isolate) has its row by then. Ids are never reused.
+  Future<bool> isLive(int id) async =>
+      await (db.select(
+        db.dictionaries,
+      )..where((d) => d.id.equals(id))).getSingleOrNull() !=
+      null;
   for (final t in dictDataTables) {
     var after = -1;
     while (true) {
@@ -316,7 +320,7 @@ Future<void> purgeOrphans(
           .getSingleOrNull();
       if (r == null) break;
       after = r.read<int>('dict_id');
-      if (live.contains(after)) continue;
+      if (await isLive(after)) continue;
       while (await db.customUpdate(
             'DELETE FROM $t WHERE rowid IN (SELECT rowid FROM $t WHERE dict_id = ? LIMIT 10000)',
             variables: [Variable.withInt(after)],
@@ -329,7 +333,7 @@ Future<void> purgeOrphans(
   if (dir.existsSync()) {
     for (final e in dir.listSync().whereType<Directory>()) {
       final id = int.tryParse(p.basename(e.path));
-      if (id != null && !live.contains(id)) e.deleteSync(recursive: true);
+      if (id != null && !await isLive(id)) e.deleteSync(recursive: true);
     }
   }
 }
