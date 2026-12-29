@@ -9,6 +9,22 @@ new version and date, and start a fresh **Unreleased** above it.
 
 ## [Unreleased]
 
+### Added
+
+- Auto model for Explain. Switches between free Gemini models when one reaches its limit
+- More Gemini models to choose from, including ones for paid API keys
+- Switch between Sentence and Paragraph inside the explanation in reader
+
+### Changed
+
+- Explain in reader now looks at more of the story, and says who is speaking when it can tell
+- Explain paragraph now translates sentence by sentence
+- Explain uses the Auto model by default, unless you already picked a model
+
+### Fixed
+
+- Sentences ending in ！？ or ！！ getting cut in half in reader, in Explain and Anki cards
+
 ## [0.2.7] - 2026-12-26
 
 ### Added

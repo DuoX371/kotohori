@@ -256,6 +256,7 @@ class PlayerController extends ChangeNotifier {
     List<Cue> targets, {
     required String title,
     required String model,
+    List<String> backups = const [],
   }) async {
     lookup.close();
     await pauseForPopup();
@@ -265,6 +266,7 @@ class PlayerController extends ChangeNotifier {
         lines: explainContext(timeline.cues, targets),
         targets: targets,
         model: model,
+        backups: backups,
       ),
     );
   }

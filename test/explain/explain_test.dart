@@ -59,8 +59,11 @@ class FakeAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-GeminiClient clientWith(FakeAdapter a, {String key = 'k'}) =>
-    GeminiClient(Dio()..httpClientAdapter = a, apiKey: key, model: 'the-model');
+GeminiClient clientWith(
+  FakeAdapter a, {
+  String key = 'k',
+  String model = 'the-model',
+}) => GeminiClient(Dio()..httpClientAdapter = a, apiKey: key, model: model);
 
 /// One server-sent event carrying [text] (optionally as a private thought).
 String piece(String text, {bool thought = false, String? finish}) =>
@@ -159,6 +162,9 @@ void main() {
     );
     expect(p.system, contains('## Hard parts'));
     expect(p.system, isNot(contains('## Breakdown')));
+    expect(p.system, contains('one line of English for each marked sentence'));
+    expect(p.system, contains('who is speaking'));
+    expect(p.system, contains('Use only names that appear'));
     expect(p.user, 'Book: 本\n\nSentences:\n  前。\n> 一。\n> 二。');
   });
 
@@ -183,6 +189,7 @@ void main() {
       ),
     );
     expect(p.system, contains('## Translation'));
+    expect(p.system, contains('who is speaking'));
     expect(p.user, 'Book: 本のタイトル\n\nSentences:\n  前の文。\n> 対象の文。');
   });
 
@@ -362,6 +369,34 @@ void main() {
       expect((await failure(502, '<html>bad</html>')).kind, ExplainError.other);
     });
 
+    test('a paid model without billing says so, not "free limit"', () async {
+      Future<ExplainError> kind(String model, int code, String body) async {
+        try {
+          await clientWith(
+            FakeAdapter([
+              (code, [body]),
+            ]),
+            model: model,
+          ).ask(system: 's', user: 'u').drain<void>();
+        } on ExplainException catch (e) {
+          return e.kind;
+        }
+        fail('no error');
+      }
+
+      final quota = errorBody(429, 'RESOURCE_EXHAUSTED', 'limit: 0');
+      final denied = errorBody(403, 'PERMISSION_DENIED', 'no');
+      final badKey = errorBody(400, 'INVALID_ARGUMENT', 'API key not valid.');
+      const paid = 'gemini-4-carbon', free = 'gemini-3.5-flash-lite';
+      expect(await kind(paid, 429, quota), ExplainError.billing);
+      expect(await kind(paid, 403, denied), ExplainError.billing);
+      expect(await kind(paid, 400, badKey), ExplainError.badKey);
+      expect(await kind(free, 429, quota), ExplainError.limit);
+      // Prepaid credit ran out: stops every model of that key.
+      final empty = errorBody(402, 'FAILED_PRECONDITION', 'no credit');
+      expect(await kind(free, 402, empty), ExplainError.billing);
+    });
+
     test('a refused or cut-off answer says so after the text', () async {
       final got = <String>[];
       Object? error;
@@ -458,6 +493,76 @@ void main() {
       expect(s.text, 'answer 2');
     });
 
+    group('a model at its limit', () {
+      late List<String> asked;
+      late Map<String, ExplainError> refuse;
+      late ExplainSession s;
+      setUp(() {
+        asked = [];
+        refuse = {};
+        s = ExplainSession((r) async* {
+          asked.add(r.model);
+          final e = refuse[r.model];
+          if (e != null) throw ExplainException(e);
+          yield 'by ${r.model}';
+        });
+      });
+      tearDown(() => s.dispose());
+      ExplainRequest ask() => ExplainRequest(
+        title: 't',
+        lines: [cues[0]],
+        targets: [cues[0]],
+        model: 'a',
+        backups: const ['b', 'c'],
+      );
+
+      test('hands over to the next one, and is tried first again', () async {
+        refuse = {'a': ExplainError.limit, 'b': ExplainError.busy};
+        s.start(ask());
+        await pumpEventQueue();
+        expect(asked, ['a', 'b', 'c']);
+        expect((s.text, s.model), ('by c', 'c'));
+        expect(s.switchedFor, ExplainError.limit, reason: "the chosen model's");
+        expect(s.status, ExplainStatus.done);
+
+        // The same line again: from memory, and still says who answered.
+        s.close();
+        s.start(ask());
+        expect(asked.length, 3);
+        expect((s.model, s.switchedFor), ('c', ExplainError.limit));
+
+        refuse = {}; // the limit has reset
+        s.regenerate();
+        await pumpEventQueue();
+        expect(asked.last, 'a');
+        expect((s.text, s.model, s.switchedFor), ('by a', 'a', null));
+      });
+
+      test('fails when every model is at its limit', () async {
+        refuse = {for (final m in 'abc'.split('')) m: ExplainError.limit};
+        s.start(ask());
+        await pumpEventQueue();
+        expect(asked, ['a', 'b', 'c']);
+        expect(s.status, ExplainStatus.failed);
+        expect(s.error?.kind, ExplainError.limit);
+      });
+
+      test('other failures do not switch', () async {
+        for (final e in [
+          ExplainError.badKey,
+          ExplainError.billing,
+          ExplainError.unreachable,
+        ]) {
+          asked.clear();
+          refuse = {'a': e};
+          s.start(ask());
+          await pumpEventQueue();
+          expect(asked, ['a'], reason: e.name);
+          expect(s.error?.kind, e);
+        }
+      });
+    });
+
     test('closing or a new line stops the answer in progress', () async {
       final cancelled = <int>[];
       var n = 0;
@@ -505,8 +610,8 @@ void main() {
   });
 
   test('the default model is first; an unknown saved one falls back to it', () {
-    expect(geminiModelFor(null).id, 'gemini-3.5-flash-lite');
-    expect(geminiModelFor('retired-model').id, 'gemini-3.5-flash-lite');
+    expect(geminiModelFor(null).id, 'auto');
+    expect(geminiModelFor('retired-model').id, 'auto');
     expect(geminiModelFor('gemini-3.8-flash').label, 'Gemini 3.8 Flash');
     expect({for (final m in geminiModels) m.id}.length, geminiModels.length);
   });
@@ -558,6 +663,19 @@ void main() {
       expect(c.read(explainEnabledProvider), isTrue);
     },
   );
+
+  test('Auto asks the free models in turn; a chosen model is asked alone', () {
+    expect(modelsToAsk('auto'), [
+      'gemini-helium',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+    ]);
+    for (final m in geminiModels.skip(1)) {
+      expect(modelsToAsk(m.id), [m.id]);
+    }
+  });
 
   test('Explain needs a key', () {
     expect(explainSetupProblem(apiKey: ' '), contains('API key'));

@@ -17,14 +17,22 @@ class ExplainSession extends ChangeNotifier {
   final ExplainFn _ask;
   StreamSubscription<String>? _sub;
 
-  /// Finished answers for this video, so asking again costs nothing.
-  final _done = <String, String>{};
+  /// Finished answers for this video, with the model that wrote each (and why
+  /// it wasn't the chosen one), so asking again costs nothing.
+  final _done =
+      <String, ({String text, String model, ExplainError? switchedFor})>{};
 
   /// Null while the panel is closed.
   ExplainRequest? request;
   String text = '';
   ExplainStatus status = ExplainStatus.done;
   ExplainException? error;
+
+  /// The model answering: the request's, or one of its backups.
+  String model = '';
+
+  /// Why a backup is answering (limit or busy); null when none is.
+  ExplainError? switchedFor;
 
   bool get isOpen => request != null;
 
@@ -37,15 +45,24 @@ class ExplainSession extends ChangeNotifier {
     error = null;
     final saved = fresh ? null : _done[r.cacheKey];
     if (saved != null) {
-      text = saved;
+      text = saved.text;
+      model = saved.model;
+      switchedFor = saved.switchedFor;
       status = ExplainStatus.done;
       notifyListeners();
       return;
     }
+    switchedFor = null;
+    _askModel(r, [r.model, ...r.backups]);
+  }
+
+  /// Asks the first of [models]; the rest take over if it can't answer now.
+  void _askModel(ExplainRequest r, List<String> models) {
+    model = models.first;
     text = '';
     status = ExplainStatus.waiting;
     notifyListeners();
-    _sub = _ask(r).listen(
+    _sub = _ask(r.withModel(model)).listen(
       (piece) {
         text += piece;
         status = ExplainStatus.writing;
@@ -56,6 +73,14 @@ class ExplainSession extends ChangeNotifier {
         error = e is ExplainException
             ? e
             : ExplainException(ExplainError.other, '$e');
+        final kind = error!.kind;
+        if (text.isEmpty &&
+            models.length > 1 &&
+            (kind == ExplainError.limit || kind == ExplainError.busy)) {
+          error = null;
+          switchedFor ??= kind;
+          return _askModel(r, models.sublist(1));
+        }
         status = ExplainStatus.failed;
         notifyListeners();
       },
@@ -68,7 +93,11 @@ class ExplainSession extends ChangeNotifier {
           );
           status = ExplainStatus.failed;
         } else {
-          _done[r.cacheKey] = text;
+          _done[r.cacheKey] = (
+            text: text,
+            model: model,
+            switchedFor: switchedFor,
+          );
           status = ExplainStatus.done;
         }
         notifyListeners();

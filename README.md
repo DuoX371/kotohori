@@ -95,9 +95,11 @@ card, and to check GitHub for a newer version when it starts.
 
 The optional **Explain** button is off by default. If you turn it on and add
 your own Gemini API key, pressing it sends the subtitle line on screen, a few
-lines around it and the video's name to Google's Gemini, and nothing is sent at
-any other time. On Gemini's free plan, Google may use what is sent to improve
-its products. Your key is stored encrypted on your device.
+lines around it and the video's name to Google's Gemini. In a book, it sends the
+sentence or paragraph you tapped, up to 30 sentences before it and 3 after, and
+the book's title. Nothing is sent at any other time. On Gemini's free plan,
+Google may use what is sent to improve its products. Your key is stored
+encrypted on your device.
 
 ## 🙏 Credits
 

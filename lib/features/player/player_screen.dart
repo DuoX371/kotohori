@@ -153,10 +153,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (targets.isEmpty) {
       return c.toast.show('No subtitle line to explain here');
     }
+    final models = ref.read(explainModelsProvider);
     await c.openExplain(
       targets,
       title: displayName(widget.title),
-      model: ref.read(explainModelProvider),
+      model: models.first,
+      backups: models.sublist(1),
     );
   }
 

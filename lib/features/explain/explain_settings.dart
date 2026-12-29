@@ -77,6 +77,11 @@ final explainModelProvider = NotifierProvider<ExplainModel, String>(
   ExplainModel.new,
 );
 
+/// The models to ask, in order (see [modelsToAsk]).
+final explainModelsProvider = Provider<List<String>>(
+  (ref) => modelsToAsk(ref.watch(explainModelProvider)),
+);
+
 /// Where the API key is kept. Overridden in tests.
 abstract class KeyStore {
   Future<String> read();
@@ -148,6 +153,10 @@ String explainErrorMessage(ExplainException e) => switch (e.kind) {
         "${e.detail == null ? '' : ' (${e.detail})'}",
   ExplainError.badKey => 'Your API key was not accepted. Check it in settings.',
   ExplainError.limit => "You've reached the free limit for this model. Try again in a minute, or choose another model in settings.",
+  ExplainError.billing =>
+    "Your key can't use this model right now. It needs billing turned on and "
+        'credit left in Google AI Studio. If it has both, try again in a '
+        'minute.',
   ExplainError.noModel =>
     'Google no longer offers this model. Choose another in settings.',
   ExplainError.busy =>

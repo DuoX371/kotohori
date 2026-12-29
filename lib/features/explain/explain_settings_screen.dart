@@ -63,11 +63,11 @@ class _State extends ConsumerState<ExplainSettingsScreen> {
       final problem = explainSetupProblem(apiKey: key);
       if (problem != null) throw ExplainException(ExplainError.other, problem);
       final client = await ref.read(
-        geminiClientProvider(ref.read(explainModelProvider)).future,
+        geminiClientProvider(ref.read(explainModelsProvider).first).future,
       );
       await client.checkKey();
       await ref.read(explainKeyTestedProvider.notifier).passed(key);
-      result = ('Working', true);
+      result = (_passed(geminiModelFor(client.model)), true);
     } on ExplainException catch (e) {
       result = (explainErrorMessage(e), false);
     } on Object {
@@ -81,13 +81,31 @@ class _State extends ConsumerState<ExplainSettingsScreen> {
     }
   }
 
+  Future<void> _pickModel() async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _ModelList(ref.read(explainModelProvider)),
+    );
+    if (id == null || !mounted) return;
+    setState(() => _test = null);
+    await ref.read(explainModelProvider.notifier).set(id);
+  }
+
+  /// The test can't tell whether billing is on: that takes a real question.
+  static String _passed(GeminiModel m) => m.paid
+      ? "Key accepted. This model also needs billing, which isn't checked"
+      : 'Working';
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final model = ref.watch(explainModelProvider);
+    final model = geminiModelFor(ref.watch(explainModelProvider));
     final tested = ref.watch(explainKeyTestedProvider);
     // A pass from an earlier visit still shows as passed.
-    final test = _test ?? (tested ? ('Working', true) : null);
+    final test = _test ?? (tested ? (_passed(model), true) : null);
     final muted = t.textTheme.bodyMedium?.copyWith(
       color: t.colorScheme.onSurfaceVariant,
     );
@@ -215,25 +233,18 @@ class _State extends ConsumerState<ExplainSettingsScreen> {
           Section(
             title: 'Model',
             children: [
-              for (final m in geminiModels)
-                ListTile(
-                  leading: Icon(
-                    m.id == model
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: m.id == model ? t.colorScheme.primary : null,
-                  ),
-                  title: Text(m.label),
-                  subtitle: Text(m.summary),
-                  selected: m.id == model,
-                  onTap: () {
-                    setState(() => _test = null);
-                    ref.read(explainModelProvider.notifier).set(m.id);
-                  },
+              ListTile(
+                title: Text(model.label),
+                subtitle: Text(
+                  model.paid
+                      ? 'Needs a paid key · ${model.summary}'
+                      : model.summary,
                 ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _pickModel,
+              ),
             ],
           ),
-          // A link, not a row in the card: there it read as a fifth model.
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
@@ -247,6 +258,79 @@ class _State extends ConsumerState<ExplainSettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Every model, free ones first; pops with the picked model's id.
+class _ModelList extends StatelessWidget {
+  const _ModelList(this.selected);
+  final String selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final gold = t.colorScheme.primary;
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Text(text, style: t.textTheme.titleSmall?.copyWith(color: gold)),
+    );
+    Widget row(GeminiModel m) => ListTile(
+      leading: Icon(
+        m.id == selected
+            ? Icons.radio_button_checked_rounded
+            : Icons.radio_button_unchecked_rounded,
+        color: m.id == selected ? gold : null,
+      ),
+      title: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(m.label),
+          if (m == geminiModels.first)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: gold,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                'Recommended',
+                style: t.textTheme.labelSmall?.copyWith(
+                  color: t.colorScheme.onPrimary,
+                ),
+              ),
+            ),
+        ],
+      ),
+      subtitle: Text(m.summary),
+      selected: m.id == selected,
+      onTap: () => Navigator.of(context).pop(m.id),
+    );
+    return ListView(
+      shrinkWrap: true,
+      // The sheet reaches under the system's navigation bar.
+      padding: EdgeInsets.only(
+        bottom: 16 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        heading('Works with a free key'),
+        for (final m in geminiModels)
+          if (!m.paid) row(m),
+        heading('Needs a paid key'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(
+            'Turn on billing for your key in Google AI Studio. A Google AI '
+            "Pro or Ultra plan alone isn't enough.",
+            style: t.textTheme.bodySmall?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        for (final m in geminiModels)
+          if (m.paid) row(m),
+      ],
     );
   }
 }

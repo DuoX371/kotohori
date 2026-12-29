@@ -375,9 +375,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       if (go == true) _openExplainSettings();
       return;
     }
+    final models = ref.read(explainModelsProvider);
     final r = c.explainRequest(
       title: widget.book.title,
-      model: ref.read(explainModelProvider),
+      model: models.first,
+      backups: models.sublist(1),
       paragraph: paragraph,
     );
     if (r == null) {
@@ -464,6 +466,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               c.explain,
               onClose: c.explain.close,
               onOpenSettings: _openExplainSettings,
+              onParagraph: c.hasParagraph
+                  ? (whole) => _explain(paragraph: whole)
+                  : null,
             )
           : c.lookup.isOpen
           ? LookupPanel(

@@ -1,15 +1,20 @@
 const _enders = {'。', '！', '？', '!', '?'};
 const _closers = {'」', '』', '）', ')'};
 
-/// [text] cut into sentences: after 。！？!? plus any closing brackets right
-/// after them. Each is (start, end) in [text].
+/// Sentences sent with Explain for context: more before than after, as names
+/// and topics are set up earlier. `reader.js` sends as many paragraphs.
+const _lead = 30, _trail = 3;
+
+/// [text] cut into sentences: after a run of 。！？!? (！？ is one ending) and
+/// closing brackets. Each is (start, end) in [text].
 List<(int, int)> _spans(String text) {
   final out = <(int, int)>[];
   var start = 0, i = 0;
   while (i < text.length) {
     if (_enders.contains(text[i])) {
       var end = i + 1;
-      while (end < text.length && _closers.contains(text[end])) {
+      while (end < text.length &&
+          (_enders.contains(text[end]) || _closers.contains(text[end]))) {
         end++;
       }
       out.add((start, end));
@@ -46,14 +51,13 @@ List<String> _split(String p) => [
   return (text: paragraph.trim(), start: 0);
 }
 
-/// The tapped sentence and up to [around] sentences each side of it, taken
-/// across the neighbouring paragraphs; [target] is its index in [lines].
+/// The tapped sentence and the sentences around it, taken across the
+/// neighbouring paragraphs; [target] is its index in [lines].
 ({List<String> lines, int target}) explainSentences({
   required List<String> before,
   required String paragraph,
   required int offset,
   required List<String> after,
-  int around = 2,
 }) {
   final prior = [for (final p in before) ..._split(p)];
   final tapped = sentenceAt(paragraph, offset);
@@ -61,29 +65,28 @@ List<String> _split(String p) => [
   final at = own.indexOf(tapped.text).clamp(0, own.length);
   final lead = [...prior, ...own.take(at)];
   final trail = [...own.skip(at + 1), for (final p in after) ..._split(p)];
-  final head = lead.length > around ? lead.sublist(lead.length - around) : lead;
+  final head = lead.length > _lead ? lead.sublist(lead.length - _lead) : lead;
   return (
-    lines: [...head, tapped.text, ...trail.take(around)],
+    lines: [...head, tapped.text, ...trail.take(_trail)],
     target: head.length,
   );
 }
 
-/// The whole [paragraph]'s sentences and up to [around] sentences each side;
-/// the paragraph is [count] lines from [from] in [lines].
+/// The whole [paragraph]'s sentences and the sentences around it; the
+/// paragraph is [count] lines from [from] in [lines].
 ({List<String> lines, int from, int count}) explainParagraph({
   required List<String> before,
   required String paragraph,
   required List<String> after,
-  int around = 2,
 }) {
   final prior = [for (final p in before) ..._split(p)];
   final own = _split(paragraph);
   final trail = [for (final p in after) ..._split(p)];
-  final head = prior.length > around
-      ? prior.sublist(prior.length - around)
+  final head = prior.length > _lead
+      ? prior.sublist(prior.length - _lead)
       : prior;
   return (
-    lines: [...head, ...own, ...trail.take(around)],
+    lines: [...head, ...own, ...trail.take(_trail)],
     from: head.length,
     count: own.length,
   );
