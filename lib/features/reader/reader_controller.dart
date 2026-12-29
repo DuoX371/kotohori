@@ -28,12 +28,19 @@ class ReaderController extends ChangeNotifier {
     await lookup.tapText(t.para, t.text, t.offset);
   }
 
+  /// Whether the tapped paragraph is more than the tapped sentence (a line of
+  /// dialogue usually isn't).
+  bool get hasParagraph {
+    final t = lastTap;
+    return t != null && sentenceAt(t.text, t.offset).text != t.text.trim();
+  }
+
   /// Explain for the sentence around the last tap (or its whole [paragraph]),
-  /// with up to two sentences each side as context. Null before anything was
-  /// tapped.
+  /// with the sentences around it as context. Null before anything was tapped.
   ExplainRequest? explainRequest({
     required String title,
     required String model,
+    List<String> backups = const [],
     bool paragraph = false,
   }) {
     final t = lastTap;
@@ -66,6 +73,7 @@ class ReaderController extends ChangeNotifier {
       lines: lines,
       targets: lines.sublist(from, from + count),
       model: model,
+      backups: backups,
       source: ExplainSource.book,
       paragraph: paragraph,
     );

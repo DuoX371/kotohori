@@ -706,9 +706,10 @@
       tapped = +root.getAttribute('data-ch');
     }
     var block = blockOf(node), all = blocks(root), para = all.indexOf(block);
-    function around(from, step) {
+    // Enough paragraphs for Explain's context (see sentences.dart).
+    function around(from, step, max) {
       var out = [];
-      for (var i = from; i >= 0 && i < all.length && out.length < 2; i += step) {
+      for (var i = from; i >= 0 && i < all.length && out.length < max; i += step) {
         var text = visible(all[i]);
         if (text.trim()) out.push(text);
       }
@@ -719,8 +720,8 @@
       para: para,
       text: visible(block),
       offset: offsetIn(block, node, index),
-      before: para < 0 ? [] : around(para - 1, -1),
-      after: para < 0 ? [] : around(para + 1, 1),
+      before: para < 0 ? [] : around(para - 1, -1, 30),
+      after: para < 0 ? [] : around(para + 1, 1, 3),
       x: e.clientX / viewW(),
     });
   });

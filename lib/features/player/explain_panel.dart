@@ -14,11 +14,16 @@ class ExplainPanel extends StatelessWidget {
     super.key,
     required this.onClose,
     required this.onOpenSettings,
+    this.onParagraph,
   });
 
   final ExplainSession explain;
   final VoidCallback onClose;
   final VoidCallback onOpenSettings;
+
+  /// Explains the whole paragraph (true) or only the sentence (false) instead.
+  /// Null: there is nothing to switch to, so no switch.
+  final ValueChanged<bool>? onParagraph;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +64,7 @@ class ExplainPanel extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        geminiModelFor(r.model).label,
+                        geminiModelFor(s.model).label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: t.textTheme.bodySmall?.copyWith(
@@ -80,6 +85,19 @@ class ExplainPanel extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onParagraph case final onParagraph?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Sentence')),
+                      ButtonSegment(value: true, label: Text('Paragraph')),
+                    ],
+                    selected: {r.paragraph},
+                    onSelectionChanged: (s) => onParagraph(s.single),
+                  ),
+                ),
               Expanded(
                 child: SelectionArea(
                   child: ListView(
@@ -97,6 +115,18 @@ class ExplainPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      if (s.switchedFor case final why?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            '${geminiModelFor(r.model).label} '
+                            '${why == ExplainError.limit ? 'reached its limit' : 'is busy'}, '
+                            'so ${geminiModelFor(s.model).label} is answering.',
+                            style: t.textTheme.bodySmall?.copyWith(
+                              color: t.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       if (s.status == ExplainStatus.waiting)
                         Row(
                           children: [
@@ -166,6 +196,7 @@ class _Failure extends StatelessWidget {
     final settings = const {
       ExplainError.badKey,
       ExplainError.limit,
+      ExplainError.billing,
       ExplainError.noModel,
     }.contains(error.kind);
     return Column(

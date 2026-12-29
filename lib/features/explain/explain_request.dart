@@ -10,6 +10,7 @@ class ExplainRequest {
     required this.lines,
     required this.targets,
     required this.model,
+    this.backups = const [],
     this.source = ExplainSource.show,
     this.paragraph = false,
   });
@@ -27,6 +28,18 @@ class ExplainRequest {
 
   /// The Gemini model's id.
   final String model;
+
+  /// Models to ask instead, in order, when [model] is at its limit or busy.
+  final List<String> backups;
+
+  ExplainRequest withModel(String model) => ExplainRequest(
+    title: title,
+    lines: lines,
+    targets: targets,
+    model: model,
+    source: source,
+    paragraph: paragraph,
+  );
 
   /// The text being explained, one subtitle per line.
   String get targetText => targets.map((c) => _oneLine(c.text)).join('\n');
@@ -120,7 +133,7 @@ You are given a few sentences in order. Explain only the paragraph made of the s
 Answer in English, in Markdown, with exactly these three sections and nothing else:
 
 ## Translation
-A natural English translation of the marked paragraph.
+A natural English translation of the marked paragraph: one line of English for each marked sentence, in the same order, with an empty line between them. Never merge or skip sentences.
 
 ## Hard parts
 Up to six bullets, only for the words, grammar or expressions in the marked paragraph that a learner is most likely to stumble on, in order, in exactly this form:
@@ -131,6 +144,15 @@ Copy the Japanese exactly as written. Give the reading in hiragana only for piec
 One to three sentences on tone, what is implied, and how the paragraph fits the scene. Say only what the sentences support.
 
 Be brief and accurate. Never use romaji.''';
+
+/// Added for books: a novel doesn't show who is talking, a video does.
+const _who = '''
+
+
+Begin Nuance with one short extra sentence, only for what the marked text leaves out:
+- For dialogue, who is speaking.
+- If your translation had to add "I", "you", "he", "she" or "they", who that is. If it added none, do not mention it.
+Work it out from the sentences given, and write "probably" when they only suggest it. Use only names that appear in those sentences, even if you know the book. If they do not show who it is, say it is unclear.''';
 
 /// The standing instructions and the question for [r].
 ({String system, String user}) explainPrompt(ExplainRequest r) {
@@ -145,11 +167,11 @@ Be brief and accurate. Never use romaji.''';
       user: 'Show: ${r.title}\n\nSubtitle lines:\n$dialogue',
     ),
     ExplainSource.book when r.paragraph => (
-      system: _paragraphIntro,
+      system: _paragraphIntro + _who,
       user: 'Book: ${r.title}\n\nSentences:\n$dialogue',
     ),
     ExplainSource.book => (
-      system: _bookIntro + _instructions,
+      system: _bookIntro + _instructions + _who,
       user: 'Book: ${r.title}\n\nSentences:\n$dialogue',
     ),
   };

@@ -56,6 +56,14 @@ void main() {
     expect(r.lines.map((l) => l.text), ['前の段落。', '一。', '猫だ。', '三。', '次。']);
   });
 
+  test('Paragraph is offered only when it is more than the sentence', () async {
+    expect(c.hasParagraph, isFalse, reason: 'nothing tapped yet');
+    await c.onTap(tap);
+    expect(c.hasParagraph, isTrue);
+    await c.onTap(const ReaderTap(5, '　「えっ！？」', 2, [], []));
+    expect(c.hasParagraph, isFalse);
+  });
+
   test('a book answer is reused only for the same text', () async {
     await c.onTap(tap);
     final cat = c.explainRequest(title: '本', model: 'm')!;

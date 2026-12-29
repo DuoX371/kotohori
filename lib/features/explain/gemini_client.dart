@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 
 /// A Gemini model the user can pick for Explain.
 class GeminiModel {
-  const GeminiModel(this.id, this.label, this.summary);
+  const GeminiModel(this.id, this.label, this.summary, {this.paid = false});
 
   /// The API's name for it.
   final String id;
@@ -13,16 +13,45 @@ class GeminiModel {
 
   /// One line for the settings page: what it's like and its free allowance.
   final String summary;
+
+  /// Not on Gemini's free tier: the key needs billing turned on. Google's
+  /// model list doesn't say which are, so it is noted here.
+  final bool paid;
 }
 
-/// The choices, default first. All are stable and on Gemini's free tier. On
-/// 2026-11-16 the free plan allowed about 500 requests a day on the Flash-Lite
-/// models and about 20 on the Flash ones; Google changes these, so the
-/// summaries only say "high" and "low".
+const _slowModel = 'gemini-4-hydrogen';
+
+/// The choices: first Auto (the default, not a model itself), then the models
+/// in the order Auto asks them (see [modelsToAsk]). All are stable. On 2026-11-16
+/// the free plan allowed about 500 requests a day on the Flash-Lite models and
+/// about 20 on the Flash ones; Google changes these, so the summaries only say
+/// "high" and "low".
 /// Tried with the real prompt that day: the Flash models got the grammar right
 /// in about 2 s; Flash-Lite was a little faster but sometimes listed a word
-/// that wasn't in the line.
+/// that wasn't in the line. On 2026-12-30 Helium answered within seconds, but
+/// nothing came from Hydrogen for a minute (both 20 free requests a day);
+/// Carbon and Neon are from Google's docs, not yet tried.
 const geminiModels = [
+  GeminiModel(
+    'auto',
+    'Auto',
+    'Switches between free models when one reaches its limit',
+  ),
+  GeminiModel(
+    'gemini-helium',
+    'Gemini Helium',
+    'Strong and fast · low free limit',
+  ),
+  GeminiModel(
+    'gemini-3.8-flash',
+    'Gemini 3.8 Flash',
+    'More accurate · low free limit · often busy',
+  ),
+  GeminiModel(
+    'gemini-3.6-flash',
+    'Gemini 3.6 Flash',
+    'More accurate · low free limit',
+  ),
   GeminiModel(
     'gemini-3.5-flash-lite',
     'Gemini 3.5 Flash-Lite',
@@ -33,15 +62,18 @@ const geminiModels = [
     'Gemini 3.1 Flash-Lite',
     'Older · high free limit',
   ),
+  GeminiModel(_slowModel, 'Gemini Hydrogen', 'Newer · slow · low free limit'),
   GeminiModel(
-    'gemini-3.6-flash',
-    'Gemini 3.6 Flash',
-    'More accurate · low free limit',
+    'gemini-4-carbon',
+    'Gemini Carbon',
+    "Google's strongest · highest price",
+    paid: true,
   ),
   GeminiModel(
-    'gemini-3.8-flash',
-    'Gemini 3.8 Flash',
-    'Most accurate · low free limit · often busy',
+    'gemini-4-neon',
+    'Gemini Neon',
+    'Strong and fast · costs less than Carbon',
+    paid: true,
   ),
 ];
 
@@ -51,7 +83,17 @@ GeminiModel geminiModelFor(String? id) => geminiModels.firstWhere(
   orElse: () => geminiModels.first,
 );
 
-enum ExplainError { unreachable, badKey, limit, noModel, busy, other }
+/// The models to ask for [choice], in order: the next one takes over when one
+/// is at its limit or busy. Auto goes down the free ones (each has its own
+/// daily limit) but skips the slow one; any other choice is only itself.
+List<String> modelsToAsk(String choice) => choice != geminiModels.first.id
+    ? [choice]
+    : [
+        for (final m in geminiModels.skip(1))
+          if (!m.paid && m.id != _slowModel) m.id,
+      ];
+
+enum ExplainError { unreachable, badKey, limit, billing, noModel, busy, other }
 
 class ExplainException implements Exception {
   const ExplainException(this.kind, [this.detail]);
@@ -75,7 +117,9 @@ class GeminiClient {
 
   static const _host = 'https://generativelanguage.googleapis.com';
   static const _connect = Duration(seconds: 15);
-  static const _silence = Duration(seconds: 30);
+
+  /// The bigger models can think for over 30 s before their first word.
+  static const _silence = Duration(seconds: 90);
 
   /// The answer to [user] (under the standing [system] instructions) as it is
   /// written, piece by piece. Cancel the subscription to stop the request.
@@ -265,8 +309,15 @@ class GeminiClient {
       // not JSON: an HTML error page or similar
     }
     final low = (message ?? '').toLowerCase();
+    // Without billing, Google refuses a paid model as "limit reached" or
+    // "not allowed".
+    final paid = geminiModelFor(model).paid;
     throw ExplainException(switch ((code, status)) {
       _ when low.contains('api key') => ExplainError.badKey,
+      (402, _) => ExplainError.billing, // prepaid credit ran out
+      (403 || 429, _) || (_, 'PERMISSION_DENIED' || 'RESOURCE_EXHAUSTED')
+          when paid =>
+        ExplainError.billing,
       (401 || 403, _) || (_, 'PERMISSION_DENIED') => ExplainError.badKey,
       (429, _) || (_, 'RESOURCE_EXHAUSTED') => ExplainError.limit,
       (404, _) || (_, 'NOT_FOUND') => ExplainError.noModel,
