@@ -15,6 +15,10 @@
   <img src="https://img.shields.io/badge/built%20with-Flutter-02569B" alt="Built with Flutter">
 </p>
 
+<p align="center">
+  <a href="https://github.com/DuoX371/kotohori/releases/latest"><img src="https://img.shields.io/github/v/release/DuoX371/kotohori?style=for-the-badge&label=Download%20latest&color=3DDC84" alt="Download the latest version"></a>
+</p>
+
 ## ⛏️ What is Kotohori?
 
 Kotohori is built for one loop: **watch/read → tap → understand → mine**. As simple as that!
@@ -47,8 +51,7 @@ mining work day to day, but expect rough edges and things to change between
 versions. Found a bug or have an idea? Open an
 [issue](https://github.com/DuoX371/kotohori/issues).
 
-Download the latest APK from [Releases](https://github.com/DuoX371/kotohori/releases)
-(most phones: the `arm64` one). Kotohori tells you when a new version is out.
+Kotohori tells you when a new version is out.
 
 ## 🎞️ Screenshots
 
