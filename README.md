@@ -19,7 +19,7 @@
   <a href="https://github.com/DuoX371/kotohori/releases/latest"><img src="https://img.shields.io/github/v/release/DuoX371/kotohori?style=for-the-badge&label=Download%20latest&color=3DDC84" alt="Download the latest version"></a>
 </p>
 
-https://github.com/user-attachments/assets/0e11b80b-4207-4157-858e-5565ebdb8427
+https://github.com/user-attachments/assets/9b0b5511-549a-456c-a291-8dba0fefc526
 
 <p align="center"><sub>This trailer was made with AI.</sub></p>
 
