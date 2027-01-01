@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import '../anki/anki_settings_screen.dart';
 import '../dictionary/ui/installed_screen.dart';
@@ -138,14 +139,7 @@ class SettingsScreen extends ConsumerWidget {
           Section(
             title: 'About',
             children: [
-              ListTile(
-                leading: const Icon(Icons.system_update_outlined),
-                title: const Text('Check for updates'),
-                subtitle: Text(
-                  'Version ${ref.watch(appVersionProvider).value ?? '…'}',
-                ),
-                onTap: () => _checkForUpdates(context, ref),
-              ),
+              const _UpdateTile(),
               ListTile(
                 leading: const Icon(Icons.code),
                 title: const Text('Project page'),
@@ -174,32 +168,54 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _checkForUpdates(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Checking for updates…')),
-    );
+/// "Check for updates": busy while checking, then one popup with the result.
+class _UpdateTile extends ConsumerStatefulWidget {
+  const _UpdateTile();
+
+  @override
+  ConsumerState<_UpdateTile> createState() => _UpdateTileState();
+}
+
+class _UpdateTileState extends ConsumerState<_UpdateTile> {
+  var _checking = false;
+
+  Future<void> _check() async {
+    if (_checking) return;
+    final messenger = ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar(); // the last result
+    setState(() => _checking = true);
+    AppRelease? r;
+    var message = "You're on the latest version";
     try {
-      final r = await ref.read(updateCheckProvider)();
-      messenger.hideCurrentSnackBar();
-      if (!context.mounted) return;
-      if (r != null) {
-        ref.read(availableUpdateProvider.notifier).set(r);
-        showUpdateSnack(context, r);
-      } else {
-        messenger.showSnackBar(
-          const SnackBar(content: Text("You're on the latest version")),
-        );
-      }
+      r = await visibleCheck(ref.read(updateCheckProvider)());
     } on Object catch (_) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't check for updates. Are you online?"),
-          ),
-        );
+      message = "Couldn't check for updates. Are you online?";
+    }
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (r != null) {
+      ref.read(availableUpdateProvider.notifier).set(r);
+      showUpdateSnack(context, r);
+    } else {
+      messenger.say(message);
     }
   }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: _checking
+        ? const SizedBox.square(
+            dimension: 24,
+            child: Padding(
+              padding: EdgeInsets.all(3),
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        : const Icon(Icons.system_update_outlined),
+    title: Text(_checking ? 'Checking…' : 'Check for updates'),
+    subtitle: Text('Version ${ref.watch(appVersionProvider).value ?? '…'}'),
+    onTap: _check,
+  );
 }

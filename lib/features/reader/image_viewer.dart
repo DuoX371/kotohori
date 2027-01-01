@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../app/popup.dart';
 import '../dictionary/ui/providers.dart' show appPathsProvider;
 
 const _app = MethodChannel('kotohori/app');
@@ -86,9 +87,7 @@ class ImageViewer extends ConsumerWidget {
       ),
     );
     if (choice == null || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    void say(String text) =>
-        messenger.showSnackBar(SnackBar(content: Text(text)));
+    final say = ScaffoldMessenger.of(context).say;
     try {
       switch (choice) {
         case 'save':

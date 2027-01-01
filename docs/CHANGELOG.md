@@ -13,8 +13,9 @@ new version and date, and start a fresh **Unreleased** above it.
 
 - Dictionary updates now show under the bell when you open the app
 
-### Changed
+### Fixed
 
+- Popup messages now slide in and out smoothly
 - Furigana on Anki cards now shows the kanji with the reading on top, for new cards
 
 

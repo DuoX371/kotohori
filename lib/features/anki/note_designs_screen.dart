@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import '../../platform/anki_bridge.dart';
 import 'anki_providers.dart';
@@ -113,9 +114,7 @@ class _NoteDesignsScreenState extends ConsumerState<NoteDesignsScreen> {
       if ((await anki.models()).any(
         (m) => m.name == _design.name && m.id == current,
       )) {
-        messenger.showSnackBar(
-          SnackBar(content: Text("You're already using \"${_design.name}\"")),
-        );
+        messenger.say("You're already using \"${_design.name}\"");
         navigator.pop();
         return;
       }
@@ -129,16 +128,10 @@ class _NoteDesignsScreenState extends ConsumerState<NoteDesignsScreen> {
       await ref
           .read(ankiSettingsProvider.notifier)
           .update((s) => s.copyWith(modelId: id, fieldMap: map));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cards now use "${_design.name}". Every field is set up.',
-          ),
-        ),
-      );
+      messenger.say('Cards now use "${_design.name}". Every field is set up.');
       navigator.pop();
     } on AnkiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.say(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

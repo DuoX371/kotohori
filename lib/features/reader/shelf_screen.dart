@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../app/popup.dart';
 import '../dictionary/ui/providers.dart' show appPathsProvider, prefsProvider;
 import '../notices/notices_button.dart';
 import '../settings/settings_screen.dart';
@@ -398,21 +399,15 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
     await repo.setFinished(hashes, finished);
     if (mounted) setState(() => _selected = null);
     final n = hashes.length;
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Marked $n book${n == 1 ? '' : 's'} '
-            '${finished ? 'completed' : 'not completed'}',
-          ),
-          persist: persist,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => repo.setFinished(changed, !finished),
-          ),
-        ),
-      );
+    messenger.say(
+      'Marked $n book${n == 1 ? '' : 's'} '
+      '${finished ? 'completed' : 'not completed'}',
+      persist: persist,
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => repo.setFinished(changed, !finished),
+      ),
+    );
   }
 
   /// Asks once, then removes every ticked book and leaves selection mode.
@@ -455,11 +450,7 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
       await ref.read(bookSettingsProvider(b.hash).notifier).clear();
     }
     if (mounted) setState(() => _selected = null);
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text('Removed $n book${n == 1 ? '' : 's'}')),
-      );
+    messenger.say('Removed $n book${n == 1 ? '' : 's'}');
   }
 
   void _open(BuildContext context, Book book) {
@@ -470,10 +461,6 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
-    void say(String text, {Duration duration = const Duration(seconds: 4)}) =>
-        messenger
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(text), duration: duration));
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['epub'],
@@ -484,10 +471,10 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
       final r = await _addOne(ref, picked.single);
       switch (r) {
         case (book: final book?, existed: final existed, error: null):
-          if (existed) say('Already on your shelf');
+          if (existed) messenger.say('Already on your shelf');
           if (context.mounted) _open(context, book);
         case (error: final e?, book: _, existed: _):
-          say(
+          messenger.say(
             e == EpubError.drm
                 ? "This book is DRM-protected, so Kotohori can't open it."
                 : "Couldn't open this book. It may not be a valid EPUB.",
@@ -498,11 +485,10 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
     }
 
     var added = 0, existed = 0, failed = 0;
+    String adding(int n) => 'Adding $n of ${picked.length}…';
+    final popup = messenger.progress(adding(1));
     for (final (i, file) in picked.indexed) {
-      say(
-        'Adding ${i + 1} of ${picked.length}…',
-        duration: const Duration(minutes: 5),
-      );
+      popup.update(adding(i + 1));
       final r = await _addOne(ref, file);
       if (r.error != null) {
         failed++;
@@ -512,7 +498,7 @@ class _ReaderShelfScreenState extends ConsumerState<ReaderShelfScreen>
         added++;
       }
     }
-    say(importSummary(added: added, existed: existed, failed: failed));
+    popup.done(importSummary(added: added, existed: existed, failed: failed));
   }
 
   Future<({Book? book, bool existed, EpubError? error})> _addOne(

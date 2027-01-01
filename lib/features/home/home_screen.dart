@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import '../../platform/documents.dart';
 import '../dictionary/ui/providers.dart' show appPathsProvider, dioProvider;
@@ -89,8 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
   }
 
-  void _snack(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  void _snack(String msg) => ScaffoldMessenger.of(context).say(msg);
 
   @override
   void initState() {
@@ -349,20 +349,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .indexWhere((e) => e.videoUri == s.videoUri);
     await history.remove(s.videoUri);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Removed "${displayName(s.videoName)}" from history'),
-          // A message with a button stays forever by default. Only a screen
-          // reader needs that long to reach it.
-          persist: MediaQuery.accessibleNavigationOf(context),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => history.insert(index, s),
-          ),
-        ),
-      );
+    ScaffoldMessenger.of(context).say(
+      'Removed "${displayName(s.videoName)}" from history',
+      // A message with a button stays forever by default. Only a screen
+      // reader needs that long to reach it.
+      persist: MediaQuery.accessibleNavigationOf(context),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => history.insert(index, s),
+      ),
+    );
   }
 
   Future<void> _clearHistory() async {

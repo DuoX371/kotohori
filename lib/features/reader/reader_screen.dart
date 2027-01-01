@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import '../anki/anki_providers.dart';
 import '../anki/anki_settings.dart';
@@ -324,11 +325,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       MaterialPageRoute<bool>(builder: (_) => CardEditorScreen(draft: draft)),
     );
     if (added == true) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Added "${draft.word}" to Anki')),
-        );
+      messenger.say('Added "${draft.word}" to Anki');
     }
     _ankiChanged.value++;
   }
@@ -341,9 +338,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final (added, message) = await ref
         .read(cardExporterProvider)
         .quickSend(draft, ref.read(ankiSettingsProvider));
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.say(message);
     if (added && mounted) _ankiChanged.value++;
     return added;
   }
@@ -383,11 +378,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       paragraph: paragraph,
     );
     if (r == null) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Tap a sentence first to explain it')),
-        );
+      messenger.say('Tap a sentence first to explain it');
       return;
     }
     c.lookup.close();

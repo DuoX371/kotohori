@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../catalog/installer.dart';
 import '../data/db.dart';
 import '../update/update_checker.dart';
+import '../../../app/popup.dart';
 import '../../../app/theme.dart';
+import '../../update/update_check.dart';
 import 'job_progress.dart';
 import 'providers.dart';
 
@@ -43,13 +45,7 @@ class InstalledScreen extends ConsumerWidget {
                     icon: const Icon(Icons.file_open_outlined),
                     label: const Text('Import'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: list.isEmpty
-                        ? null
-                        : () => _checkUpdates(context, ref, list),
-                    icon: const Icon(Icons.update),
-                    label: const Text('Check for updates'),
-                  ),
+                  _CheckUpdatesButton(list),
                   OutlinedButton.icon(
                     onPressed: list.isEmpty
                         ? null
@@ -141,15 +137,40 @@ class InstalledScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _checkUpdates(
-    BuildContext context,
-    WidgetRef ref,
-    List<Dictionary> list,
-  ) async {
-    _snack(context, 'Checking for updates…');
-    final res = await checkForUpdates(ref.read(dioProvider), list);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  Future<void> _deleteAll(BuildContext context, WidgetRef ref) async {
+    final ok = await _confirm(
+      context,
+      'Delete all dictionaries?',
+      'This removes every installed dictionary.',
+    );
+    if (ok) await ref.read(repoProvider).deleteAll();
+  }
+}
+
+/// "Check for updates": busy while checking, then the result (one popup, or the
+/// dialog with the updates).
+class _CheckUpdatesButton extends ConsumerStatefulWidget {
+  const _CheckUpdatesButton(this.dicts);
+  final List<Dictionary> dicts;
+
+  @override
+  ConsumerState<_CheckUpdatesButton> createState() =>
+      _CheckUpdatesButtonState();
+}
+
+class _CheckUpdatesButtonState extends ConsumerState<_CheckUpdatesButton> {
+  var _checking = false;
+
+  Future<void> _check() async {
+    if (_checking) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // the last result
+    setState(() => _checking = true);
+    final list = widget.dicts;
+    final res = await visibleCheck(
+      checkForUpdates(ref.read(dioProvider), list),
+    );
+    if (!mounted) return;
+    setState(() => _checking = false);
     if (res.updates.isEmpty) {
       final notUpdatable = list
           .where((d) => !d.isUpdatable || d.indexUrl == null)
@@ -201,14 +222,27 @@ class InstalledScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _deleteAll(BuildContext context, WidgetRef ref) async {
-    final ok = await _confirm(
-      context,
-      'Delete all dictionaries?',
-      'This removes every installed dictionary.',
-    );
-    if (ok) await ref.read(repoProvider).deleteAll();
-  }
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: widget.dicts.isEmpty ? null : _check,
+    icon: _checking
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.update),
+    // Keeps its width, so the buttons beside it don't move.
+    label: Stack(
+      alignment: Alignment.center,
+      children: [
+        Visibility.maintain(
+          visible: !_checking,
+          child: const Text('Check for updates'),
+        ),
+        if (_checking) const Text('Checking…'),
+      ],
+    ),
+  );
 }
 
 class _DictTile extends ConsumerWidget {
@@ -375,7 +409,7 @@ class _ErrorLine extends StatelessWidget {
 }
 
 void _snack(BuildContext context, String msg) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).say(msg);
 
 Future<bool> _confirm(BuildContext context, String title, String body) async =>
     await showDialog<bool>(

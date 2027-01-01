@@ -65,6 +65,17 @@ final updateCheckProvider = Provider(
       ),
 );
 
+/// [check], taking long enough for its spinner to be seen: most checks are done
+/// in a tenth of a second, which would only flicker.
+Future<T> visibleCheck<T>(Future<T> check) async {
+  final shown = Future<void>.delayed(const Duration(milliseconds: 600));
+  try {
+    return await check;
+  } finally {
+    await shown;
+  }
+}
+
 /// A newer release found by the launch check (shown under the bell).
 class AvailableUpdate extends Notifier<AppRelease?> {
   @override

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../dictionary/ui/providers.dart' show appPathsProvider;
 import 'reader_fonts.dart';
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import 'reader_preview.dart';
 import 'reader_providers.dart';
@@ -352,11 +353,7 @@ class _ReaderSettingsSheetState extends ConsumerState<ReaderSettingsSheet> {
       final name = await ref.read(addedFontsProvider.notifier).add(path);
       await _update((s) => s.copyWith(font: () => ReaderFonts.fileId(name)));
     } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Pick a font file: .ttf, .otf, .woff or .woff2'),
-        ),
-      );
+      messenger.say('Pick a font file: .ttf, .otf, .woff or .woff2');
     } finally {
       temp?.delete().ignore();
     }

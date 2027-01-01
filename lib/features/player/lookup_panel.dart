@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../app/popup.dart';
 import '../anki/anki_providers.dart';
 import '../anki/anki_settings.dart';
 import '../dictionary/lookup/lookup.dart' show LookupResult;
@@ -119,13 +120,7 @@ class _LookupPanelState extends ConsumerState<LookupPanel> {
       // no app took the link: an AnkiDroid too old to have it
     }
     if (!opened) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't open AnkiDroid. Update it and try again."),
-          ),
-        );
+      messenger.say("Couldn't open AnkiDroid. Update it and try again.");
     }
   }
 

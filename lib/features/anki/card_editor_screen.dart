@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../platform/anki_bridge.dart';
+import '../../app/popup.dart';
 import '../../app/theme.dart';
 import 'anki_providers.dart';
 import 'anki_settings.dart';
@@ -126,7 +127,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     } on AnkiException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.say(e.message);
     }
   }
 

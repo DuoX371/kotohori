@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/popup.dart';
 import 'update_check.dart';
 
 Future<void> showUpdateDialog(BuildContext context, AppRelease r) async {
@@ -28,17 +29,15 @@ Future<void> showUpdateDialog(BuildContext context, AppRelease r) async {
 }
 
 void showUpdateSnack(BuildContext context, AppRelease r) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('Kotohori ${r.version} is available'),
-      duration: const Duration(seconds: 10),
-      // Stays only for a screen reader, which needs longer to reach the button.
-      persist: MediaQuery.accessibleNavigationOf(context),
-      action: SnackBarAction(
-        label: 'Download',
-        onPressed: () =>
-            launchUrl(Uri.parse(r.url), mode: LaunchMode.externalApplication),
-      ),
+  ScaffoldMessenger.of(context).say(
+    'Kotohori ${r.version} is available',
+    duration: const Duration(seconds: 10),
+    // Stays only for a screen reader, which needs longer to reach the button.
+    persist: MediaQuery.accessibleNavigationOf(context),
+    action: SnackBarAction(
+      label: 'Download',
+      onPressed: () =>
+          launchUrl(Uri.parse(r.url), mode: LaunchMode.externalApplication),
     ),
   );
 }
