@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../anki/anki_providers.dart';
 import '../anki/anki_settings_screen.dart';
+import '../dictionary/ui/installed_screen.dart';
+import '../dictionary/ui/providers.dart' show jobsProvider;
 import '../dictionary/ui/recommended_screen.dart';
 import '../update/update_check.dart';
 import 'notices.dart';
@@ -61,6 +63,11 @@ class _NoticesSheet extends ConsumerWidget {
         }
       case NoticeKind.dictionary:
         open(const RecommendedScreen());
+      case NoticeKind.dictionaryUpdate:
+        ref
+            .read(jobsProvider.notifier)
+            .installUpdates(ref.read(openDictionaryUpdatesProvider));
+        open(const InstalledScreen()); // shows the progress
       case NoticeKind.ankiMissing:
         await launchUrl(
           Uri.parse(
@@ -141,7 +148,8 @@ class _NoticesSheet extends ConsumerWidget {
                                     .read(dismissedNoticesProvider.notifier)
                                     .dismiss(key),
                                 child: Text(
-                                  n.kind == NoticeKind.update
+                                  n.kind == NoticeKind.update ||
+                                          n.kind == NoticeKind.dictionaryUpdate
                                       ? 'Later'
                                       : 'Dismiss',
                                 ),

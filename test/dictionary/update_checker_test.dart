@@ -78,6 +78,25 @@ void main() {
     expect(res.failures, isEmpty);
   });
 
+  test('of two copies of a dictionary, only the newest counts', () async {
+    final old = (await env.repo.installed()).firstWhere((d) => d.isUpdatable);
+    final newer = old.copyWith(
+      id: 99,
+      title: 'Mini A [new]',
+      revision: '2025.02.01.0',
+    );
+    Future<UpdateCheckResult> check(String latest) => checkForUpdates(
+      dio({
+        'https://example.test/mini_a/index.json': jsonEncode({
+          'revision': latest,
+        }),
+      }),
+      [old, newer],
+    );
+    expect((await check('2025.02.01.0')).updates, isEmpty);
+    expect((await check('2025.03.01.0')).updates.single.dictionary, newer);
+  });
+
   test('HTTP failure is reported per dictionary', () async {
     final res = await checkForUpdates(dio({}), await env.repo.installed());
     expect(res.updates, isEmpty);

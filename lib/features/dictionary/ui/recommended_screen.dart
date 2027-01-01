@@ -102,11 +102,11 @@ class _CatalogTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final job = ref.watch(jobsProvider)[item.id];
-    final installedTitles =
-        ref.watch(installedProvider).value?.map((d) => d.title).toSet() ??
-        const {};
     final recorded = ref.watch(catalogInstallsProvider)[item.id];
-    final installed = recorded != null && installedTitles.contains(recorded);
+    // The recorded title is out of date after an update that changed it.
+    final installed = (ref.watch(installedProvider).value ?? const []).any(
+      (d) => d.title == recorded || d.downloadUrl == item.downloadUrl,
+    );
     final homepage = item.homepage;
 
     return Card(

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotohori/core/errors.dart';
@@ -117,6 +117,71 @@ void main() {
       );
     },
   );
+
+  // Jitendex and JMnedict put the date in the title, so it changes every time.
+  group('a dictionary with its date in the title', () {
+    String dated(String date) => jsonEncode({
+      ...jsonDecode(File('test/fixtures/mini_a/index.json').readAsStringSync())
+          as Map,
+      'title': 'Mini A [$date]',
+      'revision': '$date.0',
+    });
+    Future<ImportResult> add(String date) => env.import(
+      'mini_a',
+      zipName: '$date.zip',
+      replace: {'index.json': dated(date)},
+    );
+
+    test('an update replaces it, keeping enabled + priority', () async {
+      await env.import('mini_b');
+      final old = await add('2026.10.03');
+      await env.repo.setEnabled(old.dictId, false);
+      await env.repo.move(old.dictId, -1);
+
+      final r = await add('2026.11.23');
+      expect(r.replacedRevision, '2026.10.03.0');
+      final list = await env.repo.installed();
+      expect(list.map((d) => d.title), ['Mini A [2026.11.23]', 'Mini B']);
+      expect(list.first.enabled, isFalse);
+      expect(await count('terms'), 10 + 2); // old rows purged
+    });
+
+    test('an update clears every old copy left by earlier updates', () async {
+      final first = await add('2026.08.11');
+      // As it was before: the next version landed beside it.
+      final url = (await env.repo.installed()).single.indexUrl;
+      Future<void> setUrl(String? v) =>
+          (env.db.update(env.db.dictionaries)
+                ..where((d) => d.id.equals(first.dictId)))
+              .write(DictionariesCompanion(indexUrl: Value(v)));
+      await setUrl(null);
+      await add('2026.10.03');
+      await setUrl(url);
+      await env.repo.setEnabled(first.dictId, false);
+      expect(await env.repo.installed(), hasLength(2));
+
+      await add('2026.11.23');
+      final d = (await env.repo.installed()).single;
+      expect(d.title, 'Mini A [2026.11.23]');
+      expect(d.enabled, isTrue); // one of the copies was on
+      expect(d.priority, 0);
+    });
+
+    test(
+      'dictionaries without an update address never replace others',
+      () async {
+        await env.import('mini_b');
+        await env.import(
+          'mini_b',
+          zipName: 'c.zip',
+          replace: {
+            'index.json': '{"title":"Mini C","revision":"1","format":3}',
+          },
+        );
+        expect(await env.repo.installed(), hasLength(2));
+      },
+    );
+  });
 
   test('delete removes the dictionary and purges its rows', () async {
     await env.import('mini_a');

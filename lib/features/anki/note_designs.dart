@@ -173,7 +173,6 @@ b { color: #e2b85c; }
   text-shadow: 0 0 6px #000, 0 0 2px #000;
 }
 .word { font-size: 2.4em; font-weight: 700; margin-top: 0.4em; }
-.reading { font-size: 1.3em; color: #9a9c9f; }
 .def { background: #1c1f24; border-radius: 12px; padding: 0.6em 1em; }
 .src { color: #9a9c9f; }
 ''',
@@ -182,8 +181,7 @@ b { color: #e2b85c; }
   back: '''{{FrontSide}}
 {{SentenceAudio}}
 <hr id="answer">
-<div class="word">{{Word}}</div>
-<div class="reading">{{Reading}}</div>
+<div class="word">{{Reading}}</div>
 {{WordAudio}}
 <div class="def">{{Definition}}</div>
 {{#Source}}<div class="src">{{Source}}</div>{{/Source}}''',
@@ -196,7 +194,6 @@ const focusDesign = NoteDesign(
   fieldMap: _modernFields,
   css: '''$_modernBase
 .word { font-size: 3.4em; font-weight: 700; margin-top: 18vh; letter-spacing: 0.04em; }
-.reading { font-size: 1.6em; margin-top: 0.2em; }
 .def { font-size: 0.95em; }
 .context {
   display: flex; flex-direction: column; align-items: center; gap: 0.5em;
@@ -205,8 +202,7 @@ const focusDesign = NoteDesign(
 .context img { max-height: 28vh; border-radius: 8px; }
 ''',
   front: '<div class="word">{{Word}}</div>',
-  back: '''<div class="word" style="margin-top: 0.4em">{{Word}}</div>
-<div class="reading">{{Reading}}</div>
+  back: '''<div class="word" style="margin-top: 0.4em">{{Reading}}</div>
 {{WordAudio}}
 <hr id="answer">
 <div class="def">{{Definition}}</div>

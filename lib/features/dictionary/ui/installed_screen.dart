@@ -192,14 +192,7 @@ class InstalledScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
-              for (final u in res.updates) {
-                ref
-                    .read(jobsProvider.notifier)
-                    .start(
-                      'update:${u.dictionary.id}',
-                      ref.read(installerProvider).install(u.downloadUrl),
-                    );
-              }
+              ref.read(jobsProvider.notifier).installUpdates(res.updates);
             },
             child: Text('Update ${res.updates.length}'),
           ),

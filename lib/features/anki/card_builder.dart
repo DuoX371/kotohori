@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/text_normalize.dart';
+import '../../platform/anki_bridge.dart';
 import 'anki_settings.dart';
 
 /// Sentence HTML with the looked-up span in bold; line breaks become `<br>`.
@@ -97,14 +99,65 @@ CardSource _guess(String f) {
   return CardSource.none;
 }
 
+/// [word] with [reading] as furigana over its kanji (or letters, like CM):
+/// 食べる → `<ruby>食<rt>た</rt></ruby>べる`. Kana-only words stay as they are.
+String furiganaHtml(String word, String reading) {
+  const esc = HtmlEscape(HtmlEscapeMode.element);
+  String ruby(String s, String kana) =>
+      '<ruby>${esc.convert(s)}<rt>${esc.convert(kana)}</rt></ruby>';
+  final kanaOnly = RegExp(r'^[ぁ-ヿ]*$');
+  final hira = katakanaToHiragana(reading);
+  if (reading.isEmpty ||
+      kanaOnly.hasMatch(word) ||
+      hira == katakanaToHiragana(word)) {
+    return esc.convert(word);
+  }
+  // The word's own kana are found again in the reading; what is between them
+  // belongs to the kanji.
+  final runs = [
+    for (final m in RegExp('[ぁ-ヿ]+|[^ぁ-ヿ]+').allMatches(word)) m[0]!,
+  ];
+  List<String?>? split(String kanji) => RegExp(
+    '^${runs.map((s) => '(${kanaOnly.hasMatch(s) ? katakanaToHiragana(s) : kanji})').join()}\$',
+  ).firstMatch(hira)?.groups([for (var i = 1; i <= runs.length; i++) i]);
+  final parts = split('.+?');
+  // Shortest and longest match differ: more than one way to split it, e.g.
+  // 物の怪 (もののけ). Over the whole word is better than a wrong guess.
+  if (parts == null || parts.join(' ') != split('.+')!.join(' ')) {
+    return ruby(word, reading);
+  }
+  final out = StringBuffer();
+  var at = 0;
+  for (final (i, s) in runs.indexed) {
+    final end = at + parts[i]!.length;
+    out.write(
+      kanaOnly.hasMatch(s)
+          ? esc.convert(s)
+          : ruby(s, reading.substring(at, end)),
+    );
+    at = end;
+  }
+  return out.toString();
+}
+
 /// Values for one note, in the note type's field order. Fields mapped to a
-/// source with no value (e.g. audio turned off) are left empty.
+/// source with no value (e.g. audio turned off) are left empty. The reading is
+/// the word with furigana in Kotohori's own note types and in any field named
+/// so; other note types get plain kana.
 List<String> noteFields(
-  List<String> modelFields,
+  AnkiModel model,
   Map<String, CardSource> fieldMap,
   Map<CardSource, String> values,
 ) => [
-  for (final f in modelFields) values[fieldMap[f] ?? CardSource.none] ?? '',
+  for (final f in model.fields)
+    fieldMap[f] == CardSource.reading &&
+            (model.name.startsWith('Kotohori ') ||
+                f.toLowerCase().contains('furigana'))
+        ? furiganaHtml(
+            values[CardSource.word] ?? '',
+            values[CardSource.reading] ?? '',
+          )
+        : values[fieldMap[f] ?? CardSource.none] ?? '',
 ];
 
 /// Escapes text for Anki's search syntax inside double quotes (duplicate check).

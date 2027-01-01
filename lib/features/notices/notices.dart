@@ -4,12 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/anki_bridge.dart';
 import '../anki/anki_providers.dart';
 import '../anki/anki_settings.dart';
-import '../dictionary/ui/providers.dart' show installedProvider, prefsProvider;
+import '../dictionary/ui/providers.dart'
+    show dictionaryUpdatesProvider, installedProvider, prefsProvider;
+import '../dictionary/update/update_checker.dart';
 import '../update/update_check.dart';
 
 /// Things that need the user's attention, shown under the bell on the home
 /// and Dictionary screens. Each one disappears once it's done (or dismissed).
-enum NoticeKind { update, dictionary, ankiMissing, ankiPermission, ankiSetup }
+enum NoticeKind {
+  update,
+  dictionary,
+  dictionaryUpdate,
+  ankiMissing,
+  ankiPermission,
+  ankiSetup,
+}
 
 typedef Notice = ({
   NoticeKind kind,
@@ -45,10 +54,24 @@ class DismissedNotices extends Notifier<Set<String>> {
 final dismissedNoticesProvider =
     NotifierProvider<DismissedNotices, Set<String>>(DismissedNotices.new);
 
+/// Dictionary updates still to install: an updated dictionary gets a new id.
+final openDictionaryUpdatesProvider = Provider<List<DictionaryUpdate>>((ref) {
+  final ids = {...?ref.watch(installedProvider).value?.map((d) => d.id)};
+  return [
+    for (final u in ref.watch(dictionaryUpdatesProvider).value ?? const [])
+      if (ids.contains(u.dictionary.id)) u,
+  ];
+});
+
 final noticesProvider = Provider<List<Notice>>((ref) {
   final dismissed = ref.watch(dismissedNoticesProvider);
   final update = ref.watch(availableUpdateProvider);
   final dicts = ref.watch(installedProvider).value;
+  final dictUpdates = ref.watch(openDictionaryUpdatesProvider);
+  final dictUpdatesKey = [
+    'dictionaryUpdate',
+    for (final u in dictUpdates) '${u.dictionary.title}@${u.latestRevision}',
+  ].join(':');
   final anki = ref.watch(ankiStatusProvider).value;
   return [
     if (update != null && !dismissed.contains('update:${update.version}'))
@@ -68,6 +91,19 @@ final noticesProvider = Provider<List<Notice>>((ref) {
         body: 'You need one to look up words in subtitles.',
         action: 'Browse',
         dismissKey: null,
+      ),
+    if (dictUpdates.isNotEmpty && !dismissed.contains(dictUpdatesKey))
+      (
+        kind: NoticeKind.dictionaryUpdate,
+        icon: Icons.update,
+        title: dictUpdates.length == 1
+            ? 'Dictionary update available'
+            : '${dictUpdates.length} dictionary updates available',
+        body:
+            'A newer version of '
+            '${dictUpdates.map((u) => u.dictionary.title).join(', ')}.',
+        action: 'Update',
+        dismissKey: dictUpdatesKey,
       ),
     if (anki != null && !anki.installed && !dismissed.contains('ankiMissing'))
       (

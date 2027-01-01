@@ -12,6 +12,7 @@ import '../data/db.dart';
 import '../data/dictionary_repo.dart';
 import '../lookup/lookup.dart';
 import '../render/lookup_html.dart';
+import '../update/update_checker.dart';
 
 class AppPaths {
   AppPaths({
@@ -64,6 +65,15 @@ final installerProvider = Provider((ref) {
     mediaRoot: paths.mediaRoot,
   );
 });
+
+/// Newer versions of the installed dictionaries, looked up once per app start
+/// (a few KB each) and shown under the bell. Empty when offline.
+final dictionaryUpdatesProvider = FutureProvider<List<DictionaryUpdate>>(
+  (ref) async => (await checkForUpdates(
+    ref.read(dioProvider),
+    await ref.read(installedProvider.future),
+  )).updates,
+);
 
 const _catalogUrlKey = 'catalogUrl';
 
@@ -151,6 +161,15 @@ class Jobs extends Notifier<Map<String, Job>> {
       },
     );
     return done.future;
+  }
+
+  /// Downloads and installs [updates]; one already on its way is left alone.
+  void installUpdates(List<DictionaryUpdate> updates) {
+    for (final u in updates) {
+      final key = 'update:${u.dictionary.id}';
+      if (state[key]?.running ?? false) continue;
+      start(key, ref.read(installerProvider).install(u.downloadUrl));
+    }
   }
 
   Future<void> cancel(String key) async {

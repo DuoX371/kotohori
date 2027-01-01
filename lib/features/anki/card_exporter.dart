@@ -320,7 +320,7 @@ class CardExporter {
     await anki.addNote(
       modelId: model.id,
       deckId: s.deckId!,
-      fields: noteFields(model.fields, s.fieldMap, values),
+      fields: noteFields(model, s.fieldMap, values),
       tags: const ['kotohori'],
     );
   }

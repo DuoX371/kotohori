@@ -27,34 +27,44 @@ Future<UpdateCheckResult> checkForUpdates(
   Dio dio,
   List<Dictionary> installed,
 ) async {
+  // Updates used to land beside a dated title, so an old copy may still be
+  // installed: only the newest one of each dictionary counts.
+  final newest = <String, Dictionary>{};
+  for (final d in installed) {
+    final url = d.indexUrl;
+    if (!d.isUpdatable || url == null) continue;
+    final other = newest[url];
+    if (other == null || compareRevisions(d.revision, other.revision) > 0) {
+      newest[url] = d;
+    }
+  }
   final updates = <DictionaryUpdate>[];
   final failures = <String, String>{};
   await Future.wait([
-    for (final d in installed)
-      if (d.isUpdatable && d.indexUrl != null)
-        () async {
-          try {
-            final r = await dio.get<String>(
-              d.indexUrl!,
-              options: Options(responseType: ResponseType.plain),
+    for (final MapEntry(key: indexUrl, value: d) in newest.entries)
+      () async {
+        try {
+          final r = await dio.get<String>(
+            indexUrl,
+            options: Options(responseType: ResponseType.plain),
+          );
+          final remote = jsonDecode(r.data!) as Map;
+          final revision = remote['revision'];
+          final url = remote['downloadUrl'] as String? ?? d.downloadUrl;
+          if (revision is! String || url == null) {
+            throw const FormatException(
+              'remote index has no revision/downloadUrl',
             );
-            final remote = jsonDecode(r.data!) as Map;
-            final revision = remote['revision'];
-            final url = remote['downloadUrl'] as String? ?? d.downloadUrl;
-            if (revision is! String || url == null) {
-              throw const FormatException(
-                'remote index has no revision/downloadUrl',
-              );
-            }
-            if (compareRevisions(revision, d.revision) > 0) {
-              updates.add(DictionaryUpdate(d, revision, url));
-            }
-          } catch (e) {
-            failures[d.title] = e is DioException
-                ? (e.message ?? e.type.name)
-                : '$e';
           }
-        }(),
+          if (compareRevisions(revision, d.revision) > 0) {
+            updates.add(DictionaryUpdate(d, revision, url));
+          }
+        } catch (e) {
+          failures[d.title] = e is DioException
+              ? (e.message ?? e.type.name)
+              : '$e';
+        }
+      }(),
   ]);
   return UpdateCheckResult(updates, failures);
 }

@@ -32,7 +32,7 @@ class ImportResult {
   final String title;
   final String revision;
 
-  /// Set when an older/other revision with the same title was replaced.
+  /// Set when an older/other revision of the same dictionary was replaced.
   final String? replacedRevision;
 }
 
@@ -44,8 +44,10 @@ final _bankRe = RegExp(
 /// Imports a Yomitan v3 zip. Runs on whatever isolate calls it; use
 /// [importInIsolate] from the UI.
 ///
-/// Same title + same revision → [DuplicateDictionaryException].
-/// Same title + other revision → replaces it, keeping enabled + priority.
+/// The same dictionary is one with the same title or the same update address
+/// (`indexUrl`): some, like Jitendex, put the release date in the title.
+/// Same dictionary + same revision → [DuplicateDictionaryException].
+/// Same dictionary + other revision → replaces it, keeping enabled + priority.
 Future<ImportResult> importDictionaryZip(
   AppDb db,
   String zipPath, {
@@ -73,15 +75,23 @@ Future<ImportResult> importDictionaryZip(
     }
     final index = DictionaryIndex.fromJson(_decode(indexFile));
 
-    final existing = await (db.select(
-      db.dictionaries,
-    )..where((d) => d.title.equals(index.title))).get();
+    final indexUrl = index.indexUrl;
+    final existing =
+        await (db.select(db.dictionaries)
+              ..where(
+                (d) => indexUrl == null
+                    ? d.title.equals(index.title)
+                    : d.title.equals(index.title) | d.indexUrl.equals(indexUrl),
+              )
+              ..orderBy([(d) => OrderingTerm(expression: d.priority)]))
+            .get();
     if (existing.any(
       (d) => d.revision == index.revision && d.importedAt != null,
     )) {
       throw DuplicateDictionaryException(index.title, index.revision);
     }
-    final old = existing.where((d) => d.importedAt != null).firstOrNull;
+    // Can be several: updates used to land beside a dated title.
+    final olds = existing.where((d) => d.importedAt != null).toList();
     // Leftover half-import of this title (e.g. app killed mid-import).
     await db.dictionaries.deleteWhere(
       (d) => d.title.equals(index.title) & d.importedAt.isNull(),
@@ -110,8 +120,10 @@ Future<ImportResult> importDictionaryZip(
             stylesCss: Value(
               css == null ? '' : utf8.decode(css.content, allowMalformed: true),
             ),
-            enabled: Value(old?.enabled ?? true),
-            priority: Value(old?.priority ?? (maxPriority ?? -1) + 1),
+            enabled: Value(olds.isEmpty || olds.any((d) => d.enabled)),
+            priority: Value(
+              olds.firstOrNull?.priority ?? (maxPriority ?? -1) + 1,
+            ),
           ),
         );
     css?.clear();
@@ -173,11 +185,11 @@ Future<ImportResult> importDictionaryZip(
     await db.transaction(() async {
       await (db.update(db.dictionaries)..where((d) => d.id.equals(dictId!)))
           .write(DictionariesCompanion(importedAt: Value(DateTime.now())));
-      if (old != null) {
-        await db.dictionaries.deleteWhere((d) => d.id.equals(old.id));
-      }
+      await db.dictionaries.deleteWhere(
+        (d) => d.id.isIn([for (final o in olds) o.id]),
+      );
     });
-    if (old != null) await purgeOrphans(db, mediaRoot: mediaRoot);
+    if (olds.isNotEmpty) await purgeOrphans(db, mediaRoot: mediaRoot);
     onProgress?.call(
       ImportProgress('Imported ${index.title} ($rows entries)', 1),
     );
@@ -185,7 +197,7 @@ Future<ImportResult> importDictionaryZip(
       dictId,
       index.title,
       index.revision,
-      replacedRevision: old?.revision,
+      replacedRevision: olds.firstOrNull?.revision,
     );
   } catch (_) {
     if (dictId != null) {

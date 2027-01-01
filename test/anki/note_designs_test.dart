@@ -47,6 +47,17 @@ void main() {
     );
   });
 
+  for (final d in [cinemaDesign, focusDesign]) {
+    test('${d.name}: the back shows the word once, with furigana', () {
+      final back = renderCardTemplate(d.back, {
+        'Word': '検索',
+        'Reading': furiganaHtml('検索', 'けんさく'),
+      });
+      expect('検索'.allMatches(back), hasLength(1));
+      expect(back, contains('<ruby>検索<rt>けんさく</rt></ruby>'));
+    });
+  }
+
   test('renderCardTemplate handles fields, sections, FrontSide, furigana and sound tags', () {
     final html = renderCardTemplate(
       '{{FrontSide}}|{{furigana:Word}}|{{#Picture}}P{{/Picture}}{{^Picture}}none{{/Picture}}|{{Audio}}',

@@ -9,6 +9,15 @@ new version and date, and start a fresh **Unreleased** above it.
 
 ## [Unreleased]
 
+### Added
+
+- Dictionary updates now show under the bell when you open the app
+
+### Changed
+
+- Furigana on Anki cards now shows the kanji with the reading on top, for new cards
+
+
 ## [0.2.8] - 2026-12-30
 
 ### Added

@@ -51,7 +51,7 @@ class _NoteDesignsScreenState extends ConsumerState<NoteDesignsScreen> {
   /// What a mined card holds, as it would arrive in each field.
   static final _sample = {
     CardSource.word: '精霊',
-    CardSource.reading: 'せいれい',
+    CardSource.reading: furiganaHtml('精霊', 'せいれい'),
     CardSource.definition:
         '<ul><li>spirit</li><li>soul</li><li>ghost</li></ul>',
     CardSource.sentence: 'あれから　<b>精霊</b>たちは　どうだ？',

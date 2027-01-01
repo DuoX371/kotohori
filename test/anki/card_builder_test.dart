@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotohori/features/anki/anki_settings.dart';
 import 'package:kotohori/features/anki/card_builder.dart';
+import 'package:kotohori/features/anki/note_designs.dart';
+import 'package:kotohori/platform/anki_bridge.dart';
 
 void main() {
   test('parseBoldSentence undoes boldSentence', () {
@@ -93,7 +95,7 @@ void main() {
     'noteFields follows the model field order and leaves missing values empty',
     () {
       final fields = noteFields(
-        ['Word', 'Audio', 'Extra', 'Sentence'],
+        const AnkiModel(1, 'Mining', ['Word', 'Audio', 'Extra', 'Sentence']),
         {
           'Word': CardSource.word,
           'Audio': CardSource.audio,
@@ -102,6 +104,60 @@ void main() {
         {CardSource.word: '食べる', CardSource.sentence: '<b>食べ</b>た'},
       );
       expect(fields, ['食べる', '', '', '<b>食べ</b>た']);
+    },
+  );
+
+  test('furiganaHtml puts the reading over the kanji only', () {
+    for (final (word, reading, html) in [
+      ('検索', 'けんさく', '<ruby>検索<rt>けんさく</rt></ruby>'),
+      ('CM', 'シー・エム', '<ruby>CM<rt>シー・エム</rt></ruby>'),
+      ('ニュース', 'ニュース', 'ニュース'),
+      ('ニュース', 'にゅーす', 'ニュース'),
+      ('食べる', 'たべる', '<ruby>食<rt>た</rt></ruby>べる'),
+      ('お嫁さん', 'およめさん', 'お<ruby>嫁<rt>よめ</rt></ruby>さん'),
+      ('聞き取り', 'ききとり', '<ruby>聞<rt>き</rt></ruby>き<ruby>取<rt>と</rt></ruby>り'),
+      ('消しゴム', 'けしごむ', '<ruby>消<rt>け</rt></ruby>しゴム'),
+      // の could be either one: over the whole word rather than a wrong guess.
+      ('物の怪', 'もののけ', '<ruby>物の怪<rt>もののけ</rt></ruby>'),
+      // The reading doesn't contain the word's kana.
+      ('一ヶ月', 'いっかげつ', '<ruby>一ヶ月<rt>いっかげつ</rt></ruby>'),
+      ('精霊', '', '精霊'), // no reading known
+      ('<b>', 'びー', '<ruby>&lt;b&gt;<rt>びー</rt></ruby>'),
+    ]) {
+      expect(furiganaHtml(word, reading), html, reason: word);
+    }
+  });
+
+  test('every Kotohori note type gets the word with furigana', () {
+    for (final d in noteDesigns) {
+      final field = d.fieldMap.entries
+          .firstWhere((e) => e.value == CardSource.reading)
+          .key;
+      final fields = noteFields(AnkiModel(1, d.name, d.fields), d.fieldMap, {
+        CardSource.word: '検索',
+        CardSource.reading: 'けんさく',
+      });
+      expect(
+        fields[d.fields.indexOf(field)],
+        '<ruby>検索<rt>けんさく</rt></ruby>',
+        reason: d.name,
+      );
+    }
+  });
+
+  test(
+    'other note types get furigana in a Furigana field, kana in Reading',
+    () {
+      final fields = noteFields(
+        const AnkiModel(1, 'Mining', ['Word', 'Reading', 'WordFurigana']),
+        {
+          'Word': CardSource.word,
+          'Reading': CardSource.reading,
+          'WordFurigana': CardSource.reading,
+        },
+        {CardSource.word: '検索', CardSource.reading: 'けんさく'},
+      );
+      expect(fields, ['検索', 'けんさく', '<ruby>検索<rt>けんさく</rt></ruby>']);
     },
   );
 
